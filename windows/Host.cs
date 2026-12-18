@@ -140,16 +140,19 @@ namespace Oxide
         public readonly List<Member> Members = new List<Member>();
         public readonly List<Channel> Channels = new List<Channel>();
 
+        // Phoenix can expose the current voice channel as a link.
+        static readonly OrCondition clickable = new OrCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Hyperlink));
         static readonly System.Windows.Automation.Condition targets = new OrCondition(
-            new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "sidebar-channel"),
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)),
+            new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "sidebar-channel"), clickable),
             new PropertyCondition(AutomationElement.AutomationIdProperty, "member-list-aside"),
             new PropertyCondition(AutomationElement.AutomationIdProperty, "member-list-scroller"),
             new PropertyCondition(AutomationElement.NameProperty, "Members"));
 
         static Rect Relative(AutomationElement element, Rect client)
         {
-            var rect = element.Current.BoundingRectangle;
+            var rect = element.Cached.BoundingRectangle;
             rect.Intersect(client);
             if (!rect.IsEmpty) rect.Offset(-client.X, -client.Y);
             return rect;
@@ -163,22 +166,29 @@ namespace Oxide
             if (layout.InSettings || !members) return layout;
 
             AutomationElement list = null;
-            foreach (AutomationElement item in root.FindAll(TreeScope.Descendants, targets)) {
-                var info = item.Current;
-                var bounds = Relative(item, client);
-                if (bounds.IsEmpty || info.IsOffscreen) continue;
-                if (info.AutomationId == "sidebar-channel") {
-                    var label = info.Name;
-                    if (voiceLabel == null || String.IsNullOrEmpty(label) || !voiceLabel.IsMatch(label)) continue;
-                    var actions = item.FindAll(TreeScope.Descendants,
-                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
-                    layout.Channels.Add(new Channel {
-                        Bounds = bounds, Label = label,
-                        Actions = actions.Cast<AutomationElement>().Select(a => Relative(a, client)).ToArray()
-                    });
+            // Fetch properties with the search instead of querying every sidebar link separately.
+            var snapshot = new CacheRequest();
+            snapshot.Add(AutomationElement.AutomationIdProperty);
+            snapshot.Add(AutomationElement.BoundingRectangleProperty);
+            snapshot.Add(AutomationElement.IsOffscreenProperty);
+            snapshot.Add(AutomationElement.NameProperty);
+            using (snapshot.Activate()) {
+                foreach (AutomationElement item in root.FindAll(TreeScope.Descendants, targets)) {
+                    var info = item.Cached;
+                    var bounds = Relative(item, client);
+                    if (bounds.IsEmpty || info.IsOffscreen) continue;
+                    if (info.AutomationId == "sidebar-channel") {
+                        if (voiceLabel == null || String.IsNullOrEmpty(info.Name)) continue;
+                        var match = voiceLabel.Match(info.Name);
+                        if (!match.Success) continue;
+                        var actions = item.FindAll(TreeScope.Descendants, clickable);
+                        layout.Channels.Add(new Channel {
+                            Bounds = bounds, Label = match.Value,
+                            Actions = actions.Cast<AutomationElement>().Select(a => Relative(a, client)).ToArray()
+                        });
+                    } else if (info.AutomationId.StartsWith("member-list-") ||
+                            (info.Name == "Members" && bounds.Height > 100)) list = item;
                 }
-                else if (info.AutomationId.StartsWith("member-list-") ||
-                        (info.Name == "Members" && bounds.Height > 100)) list = item;
             }
             if (list == null) return layout;
             var request = new CacheRequest { AutomationElementMode = AutomationElementMode.None };

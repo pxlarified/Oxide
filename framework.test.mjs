@@ -20,10 +20,23 @@ test('vcDoubleClick skips forum posts even when the title contains a voice label
     const voice = new RegExp(mod.voiceLabelPattern);
     assert.doesNotMatch('Message Logs (thread)', voice);
     assert.doesNotMatch('unread, General (voice channel) (thread)', voice);
+    assert.doesNotMatch('General (voice channel), notes (thread)', voice);
+    assert.doesNotMatch('General (text channel)', voice);
     assert.doesNotMatch('Logs (forum channel)', voice);
     assert.match('General (voice channel), 2 of 5 users', voice);
     assert.match('Allgemein (Sprachkanal)', voice);
     assert.match('会議（ステージチャンネル）、ユーザー数 2 人（上限 5 人）', voice);
+  }
+});
+
+test('vcDoubleClick identifies the same sidebar row when call details change', () => {
+  for (const platform of ['windows', 'macos']) {
+    const mod = modCatalog(platform).find(mod => mod.id === 'vcDoubleClick');
+    const voice = new RegExp(mod.voiceLabelPattern);
+    const row = 'General (voice channel)';
+    assert.equal(voice.exec(row + ', 2 of 5 users, call duration 00:59')[0], row);
+    assert.equal(voice.exec(row + ', 3 of 5 users, call duration 01:00')[0], row);
+    assert.equal(voice.exec('会議（ステージチャンネル）、ユーザー数 2 人（上限 5 人）')[0], '会議（ステージチャンネル）');
   }
 });
 

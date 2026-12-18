@@ -4,16 +4,17 @@ static NSString *voiceRowAt(NSEvent *event, NSRegularExpression *voiceLabel) {
     for (int depth = 0; item && depth < 8; depth++) {
         if (![item respondsToSelector:@selector(accessibilityRole)]) break;
         NSString *role = [item accessibilityRole];
-        if ([role isEqual:NSAccessibilityLinkRole]) return nil;
-        if ([role isEqual:NSAccessibilityButtonRole]) {
+        if ([role isEqual:NSAccessibilityButtonRole] || [role isEqual:NSAccessibilityLinkRole]) {
             if (![item respondsToSelector:@selector(accessibilityIdentifier)] ||
                 ![[item accessibilityIdentifier] isEqual:@"sidebar-channel"]) return nil;
             NSString *label = [item accessibilityLabel];
-            if (!label || ![voiceLabel firstMatchInString:label options:0 range:NSMakeRange(0, label.length)])
-                return nil;
+            if (!label.length) label = [item accessibilityTitle];
+            if (!label.length) return nil;
+            NSTextCheckingResult *match = [voiceLabel firstMatchInString:label options:0 range:NSMakeRange(0, label.length)];
+            if (!match) return nil;
             NSRect frame = [item accessibilityFrame];
             return [NSString stringWithFormat:@"%ld/%@/%@", (long)event.windowNumber,
-                    label, NSStringFromRect(frame)];
+                    [label substringWithRange:match.range], NSStringFromRect(frame)];
         }
         if (![item respondsToSelector:@selector(accessibilityParent)]) break;
         item = [item accessibilityParent];

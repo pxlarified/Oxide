@@ -50,10 +50,10 @@ export function settingsCatalog(available, selected) {
         throw new Error(`Invalid condition for ${id}.${setting}`);
       return { offset: Number(offset), before, after, setting, when };
     });
-    // Threads share the sidebar button role. Require a voice type after the name
-    // and allow call details, including the parenthesized Japanese stage limit.
+    // Match only the stable channel name and type. Check the call details in
+    // a lookahead so a trailing thread type still rules out a forum post.
     const voiceLabelPattern = mod.voiceLabels &&
-      `(?:${mod.voiceLabels.map(RegExp.escape).join('|')})(?:[,，、 ][^（(]*(?:（上限 [^）]*）)?)?$`;
+      `^.*(?:${mod.voiceLabels.map(RegExp.escape).join('|')})(?=$|[,，、 ][^（(]*(?:（上限 [^）]*）)?$)`;
     return { id, file, name: mod.name, description: mod.description, enabled: selected.includes(id) || selected.includes(file),
       runtime: mod.runtime === true, settings, patches, voiceLabelPattern };
   });
