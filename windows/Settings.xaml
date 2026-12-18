@@ -10,41 +10,32 @@
         <Setter.Value>
           <ControlTemplate TargetType="Expander">
             <StackPanel>
-              <ToggleButton x:Name="HeaderSite" Content="{TemplateBinding Header}"
+              <ToggleButton x:Name="HeaderSite" AutomationProperties.Name="{TemplateBinding Header}"
                             Margin="0,0,60,0" MinHeight="40" Cursor="Hand"
                             IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                 <ToggleButton.Template>
                   <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="HitArea" Background="Transparent" CornerRadius="6">
-                      <DockPanel>
-                        <Path x:Name="Arrow" Data="M 0,0 L 5,5 L 0,10" Margin="6,0,13,0"
-                              VerticalAlignment="Center" Stroke="{DynamicResource Secondary}"
-                              StrokeThickness="2" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.5"/>
-                        <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource Primary}" VerticalAlignment="Center"
-                                   FontSize="16" FontWeight="SemiBold"/>
-                      </DockPanel>
+                    <Border x:Name="HitArea" Background="Transparent" CornerRadius="6" Padding="12,8">
+                      <ContentPresenter/>
                     </Border>
                     <ControlTemplate.Triggers>
-                      <Trigger Property="IsChecked" Value="True">
-                        <Setter TargetName="Arrow" Property="RenderTransform">
-                          <Setter.Value><RotateTransform Angle="90"/></Setter.Value>
-                        </Setter>
-                      </Trigger>
                       <Trigger Property="IsMouseOver" Value="True">
                         <Setter TargetName="HitArea" Property="Background" Value="{DynamicResource Divider}"/>
                       </Trigger>
                     </ControlTemplate.Triggers>
                   </ControlTemplate>
                 </ToggleButton.Template>
+                <DockPanel>
+                  <Path x:Name="Arrow" Data="M 0,0 L 5,5 L 0,10" Margin="4,0,10,0"
+                        VerticalAlignment="Center" Stroke="{DynamicResource Secondary}"
+                        StrokeThickness="2" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.5"/>
+                  <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap"
+                             Foreground="{DynamicResource Primary}" VerticalAlignment="Center"
+                             FontSize="16" FontWeight="SemiBold"/>
+                </DockPanel>
               </ToggleButton>
-              <ContentPresenter x:Name="Details" Visibility="Collapsed" Margin="26,0,0,10"/>
+              <ContentPresenter x:Name="Details" Visibility="Collapsed" ClipToBounds="True"/>
             </StackPanel>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsExpanded" Value="True">
-                <Setter TargetName="Details" Property="Visibility" Value="Visible"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
@@ -100,11 +91,32 @@
     <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Visible" Focusable="True"
                   CanContentScroll="False" PanningMode="VerticalOnly">
       <StackPanel x:Name="Cards" Margin="16,62,16,48" MaxWidth="696">
-        <DockPanel Margin="0,0,0,24">
+        <DockPanel Margin="0,0,0,16">
           <TextBlock x:Name="Version" DockPanel.Dock="Right" VerticalAlignment="Bottom"
                      Margin="0,0,0,3" FontSize="12" Foreground="{DynamicResource Secondary}"/>
           <TextBlock FontWeight="SemiBold" FontSize="24" Text="Mods"/>
         </DockPanel>
+        <Border x:Name="RestartBanner" Visibility="Collapsed" Background="#B42D3B"
+                CornerRadius="8" Padding="16,12" Margin="0,0,0,16">
+          <DockPanel>
+            <Button x:Name="Restart" DockPanel.Dock="Right" Content="Restart now" Cursor="Hand"
+                    VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="SemiBold" Foreground="#991F30">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border CornerRadius="6" Background="White" Padding="14,7">
+                    <ContentPresenter HorizontalAlignment="Center"/>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.9"/></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.8"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+            </Button>
+            <TextBlock Text="Restart Discord Oxide to apply patch changes." Foreground="White"
+                       FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </DockPanel>
+        </Border>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>
