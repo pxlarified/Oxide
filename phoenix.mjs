@@ -7,7 +7,7 @@ import { buildMacOS } from './macos.mjs';
 import { buildWindows, windowsSource } from './windows.mjs';
 
 const version = '2.0.101686';
-const mods = ['silent-type'];
+const mods = ['silent-type', 'stream-quality'];
 const builds = {
   macos: {
     executable: 'Contents/MacOS/Discord Development',
@@ -79,7 +79,7 @@ function main() {
   const settings = !values['no-settings'];
   if (!settings && positionals.includes('settings'))
     throw new Error('Cannot combine settings with --no-settings.');
-  const selected = positionals.length ? positionals.filter(id => id !== 'settings') : ['silent-type'];
+  const selected = positionals.length ? positionals.filter(id => id !== 'settings') : ['silent-type', 'stream-quality'];
   for (const id of selected) {
     if (!available.has(id)) throw new Error(`Unknown mod ${id}`);
   }

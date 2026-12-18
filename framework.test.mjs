@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { applyMods, enabledMods, modPreferences } from './framework.mjs';
 import { targetPlatform } from './phoenix.mjs';
 import silentType from './mods/silent-type.json' with { type: 'json' };
+import streamQuality from './mods/stream-quality.json' with { type: 'json' };
 
 test('a later conflict leaves the entire input untouched', () => {
   const binary = Buffer.from('00112233', 'hex');
@@ -49,6 +50,21 @@ test('Windows SilentType jumps to the original cleanup and respects saved switch
   assert.equal(target, 0xd27fa09);
   assert.equal(offset + patched.length + patched.readInt32LE(2), target);
   assert.deepEqual(enabledMods(catalog, { ...saved, 'silent-type': false }), []);
+});
+
+test('StreamQuality makes the stream quality checks return true on both platforms', () => {
+  assert.equal(streamQuality.patches.windows.length, 2);
+  for (const patch of streamQuality.patches.windows) {
+    assert.equal(patch.before.length, 6);
+    assert.equal(patch.after, 'b001c3');
+  }
+  assert.equal(streamQuality.patches.macos.length, 2);
+  for (const patch of streamQuality.patches.macos) {
+    const after = Buffer.from(patch.after, 'hex');
+    assert.equal(after.length, 8);
+    assert.equal(after.readUInt32LE(0), 0x52800020);
+    assert.equal(after.readUInt32LE(4), 0xd65f03c0);
+  }
 });
 
 test('Settings validates disabled mods without baking their patches into the executable', () => {

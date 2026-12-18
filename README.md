@@ -15,6 +15,8 @@
 
 [SilentType](mods/silent-type.json) hides the animated dots on your avatar in the server member list and stops Phoenix from sending typing notifications. You can still see when other members type.
 
+[StreamQuality](mods/stream-quality.json) unlocks stream quality options that normally require Nitro or a boosted server. The client also treats the account as allowed to stream in HD quality.
+
 The patcher builds Discord Firebird as a separate copy of Discord Development. It checks the original executable against the SHA-256 hashes in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
 
 ## Getting started
@@ -56,7 +58,7 @@ Quit Discord Development or the previous SilentType copy before opening Discord 
 
 ## Managing mods
 
-Firebird includes Settings and every registered mod by default. SilentType starts enabled. To choose a different set of initially enabled mods, pass their IDs on the command line. Disabling a mod preserves its individual settings.
+Firebird includes Settings and every registered mod by default. SilentType and StreamQuality start enabled. To choose a different set of initially enabled mods, pass their IDs on the command line. Disabling a mod preserves its individual settings.
 
 On Windows, quit Firebird and open `Firebird Settings.cmd` in the output folder. Enter an option number to change it, then enter `S` to save or `Q` to cancel. Saving verifies the executable and writes the selected edits to the copy. Rebuilding in the same folder preserves your choices.
 
@@ -64,11 +66,13 @@ On macOS, open User Settings and choose Mods under Firebird. [Firebird](mods/sid
 
 SilentType has separate switches for local dots and outgoing notifications. Other people can see you type if you turn off outgoing suppression, even if you hide your local dots.
 
-Use `--no-settings` to skip the manager and apply the selected mods with their default settings on disk. Without mod IDs, this applies SilentType.
+Use `--no-settings` to skip the manager and apply the selected mods with their default settings on disk. Without mod IDs, this applies SilentType and StreamQuality.
 
 ## Testing
 
 Run `node --test` in `discord/`. To check SilentType in Discord, open the member list and type in a channel without sending. Your avatar should keep its usual status badge. Ask another member to check that they see no typing indicator. Send the message and check that you can see their typing indicator when they reply.
+
+To check StreamQuality, open the Go Live modal in a voice channel. The HD upsell should be gone and the higher resolution and frame rate options should be selectable.
 
 ## Adding mods
 
@@ -106,3 +110,5 @@ On Windows, SilentType returns at the local typing function at file offset `0xd6
 On macOS, the sidebar hook runs at `0x2e92bc` after Phoenix builds its list of user settings. Verify the list layout, the string constructor at `0x7c15118` and the list grow function at `0x2dcc00` before moving to another build. Check the right pane at the default zoom and after resizing the window.
 
 On this build, SilentType returns at the start of the local typing function at `0xb9f9ae8`. At `0xb767264`, it jumps to cleanup at `0xb767614` before Phoenix builds the typing request. Check both code paths on each new build before updating the offsets, expected bytes, tests and executable hash.
+
+StreamQuality returns true at the stream quality requirement check and the HD stream permission check. On Windows these are at `0xc7f5d30` and `0xbc68f30`. On macOS they are at `0xde10c00` and `0xdabf980`.
