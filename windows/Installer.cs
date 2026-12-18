@@ -1,10 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
@@ -14,87 +14,77 @@ using System.Windows.Media.Imaging;
 
 static class Installer
 {
-    static readonly string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    static readonly string target = Path.Combine(local, "Discord Oxide");
-    static readonly string app = Path.Combine(target, "Discord Oxide.exe");
+    class State
+    {
+        public string version { get; set; }
+        public string subtitle { get; set; }
+        public string destination { get; set; }
+        public string sourceName { get; set; }
+        public string sourcePath { get; set; }
+        public string installed { get; set; }
+        public string primary { get; set; }
+        public string launch { get; set; }
+        public string confirmation { get; set; }
+        public string status { get; set; }
+        public string progress { get; set; }
+    }
+
     static readonly Assembly package = Assembly.GetExecutingAssembly();
-    static readonly string version = CurrentVersion();
+    static readonly string temp = Path.Combine(Path.GetTempPath(), "Oxide-" + Guid.NewGuid().ToString("N"));
     static Window window;
+    static State state;
     static string source;
     static bool busy;
-    static bool UseExisting { get { return source == null && File.Exists(Path.Combine(target, ".oxide", "build.json")); } }
 
     static T Find<T>(string name) { return (T)window.FindName(name); }
 
-    static string CurrentVersion()
-    {
-        var attribute = (AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
-            package, typeof(AssemblyInformationalVersionAttribute));
-        return attribute != null ? attribute.InformationalVersion : null;
-    }
-
-    static string InstalledVersion()
-    {
-        string file = Path.Combine(target, ".oxide", "build.json");
-        if (!File.Exists(file)) return null;
-        try {
-            var build = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
-            object value;
-            return build != null && build.TryGetValue("version", out value) ? value as string : null;
-        } catch {
-            return null;
-        }
-    }
-
     static void Refresh()
     {
-        bool installed = File.Exists(Path.Combine(target, ".oxide", "build.json"));
-        string installedVersion = installed ? InstalledVersion() : null;
-        Find<Button>("Install").Content = !installed ? "Install" :
-            installedVersion != null && version != null && installedVersion != version ? "Update to v" + version :
-            "Repair / update";
-        Find<Button>("Launch").Visibility = File.Exists(app) ? Visibility.Visible : Visibility.Collapsed;
-        Find<Button>("Remove").Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
-        Find<TextBlock>("SourceName").Text = UseExisting
-            ? (installedVersion != null ? "Current Oxide installation (v" + installedVersion + ")" : "Current Oxide installation")
-            : source == null ? "Download from Discord" : "Local installation";
+        Find<TextBlock>("Version").Text = state.version;
+        Find<TextBlock>("Subtitle").Text = state.subtitle;
+        Find<TextBlock>("Destination").Text = state.destination;
+        Find<TextBlock>("Installed").Text = state.installed;
+        Find<Button>("Install").Content = state.primary;
+        Find<Button>("Launch").Visibility = state.launch == "" ? Visibility.Collapsed : Visibility.Visible;
+        Find<Button>("Remove").Visibility = state.installed == "" ? Visibility.Collapsed : Visibility.Visible;
+        Find<Button>("Browse").Content = source == null ? "Browse" : "Reset";
+        Find<TextBlock>("SourceName").Text = state.sourceName;
         var path = Find<TextBlock>("SourcePath");
-        path.Text = UseExisting ? target : source ?? "238 MB download";
+        path.Text = state.sourcePath;
         path.ToolTip = path.Text;
     }
 
-    static void Run(string action)
+    static void Extract()
     {
-        string temp = Path.Combine(Path.GetTempPath(), "Oxide-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(temp);
-        try {
-            foreach (string name in package.GetManifestResourceNames()) {
-                string path = Path.Combine(temp, name);
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                using (var resource = package.GetManifestResourceStream(name))
-                using (var file = File.Create(path)) resource.CopyTo(file);
-            }
-            var start = new ProcessStartInfo("node.exe", "windows/install.mjs " + action) {
-                WorkingDirectory = temp, UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardError = true, RedirectStandardOutput = true
-            };
-            start.EnvironmentVariables["OXIDE_SOURCE"] = source ?? "";
-            using (var process = Process.Start(start)) {
-                var output = process.StandardOutput.ReadToEndAsync();
-                string error = process.StandardError.ReadToEnd();
-                process.WaitForExit();
-                if (process.ExitCode != 0) throw new Exception(error + output.Result);
-            }
-        } finally {
-            Directory.Delete(temp, true);
+        foreach (string name in package.GetManifestResourceNames()) {
+            string path = Path.Combine(temp, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            using (var resource = package.GetManifestResourceStream(name))
+            using (var file = File.Create(path)) resource.CopyTo(file);
+        }
+    }
+
+    static string Run(string action)
+    {
+        var start = new ProcessStartInfo(Path.Combine(temp, "node.exe"), "install.mjs " + action) {
+            WorkingDirectory = temp, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardError = true, RedirectStandardOutput = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+        };
+        start.EnvironmentVariables["OXIDE_SOURCE"] = source ?? "";
+        using (var process = Process.Start(start)) {
+            var output = process.StandardOutput.ReadToEndAsync();
+            string error = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0) throw new Exception(error.Trim());
+            return output.Result;
         }
     }
 
     static async void Change(string action)
     {
         if (busy) return;
-        if (action == "uninstall" && MessageBox.Show(window,
-            "Remove the Oxide copy and its mod settings from " + target + "?",
+        if (action == "uninstall" && MessageBox.Show(window, state.confirmation,
             "Uninstall Oxide", MessageBoxButton.YesNo, MessageBoxImage.Question,
             MessageBoxResult.No) != MessageBoxResult.Yes) return;
 
@@ -105,21 +95,27 @@ static class Installer
         progress.Visibility = Visibility.Visible;
         progress.IsIndeterminate = true;
         status.Text = action == "uninstall" ? "Removing Oxide..." :
-            action == "update" ? "Updating Oxide..." :
-            source == null ? "Downloading Phoenix and installing Oxide..." : "Checking Phoenix and installing Oxide...";
+            action == "install" ? state.progress : "Checking installation...";
         try {
-            await Task.Run(() => Run(action));
-            status.Text = action == "uninstall" ? "Oxide was removed." : "Oxide is ready. Open User Settings to manage mods.";
-        } catch (System.ComponentModel.Win32Exception) {
-            status.Text = "Install Node.js 24 or newer and reopen Oxide.";
+            if (state == null) await Task.Run(() => Extract());
+            if (action != "status") {
+                await Task.Run(() => Run(action));
+                source = null;
+            }
+            string json = await Task.Run(() => Run("status"));
+            state = new JavaScriptSerializer().Deserialize<State>(json);
+            Refresh();
+            status.Text = action == "uninstall" ? "Oxide was removed." :
+                action == "install" ? "Oxide is ready. Open User Settings to manage mods." : state.status;
         } catch (Exception e) {
-            status.Text = e.Message.Trim();
+            status.Text = e.Message;
         } finally {
             busy = false;
             window.IsEnabled = true;
+            Find<Button>("Install").IsEnabled = state != null;
+            Find<Button>("Browse").IsEnabled = state != null;
             progress.Visibility = Visibility.Hidden;
             progress.IsIndeterminate = false;
-            Refresh();
         }
     }
 
@@ -138,27 +134,32 @@ static class Installer
             var decoder = new IconBitmapDecoder(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             window.Icon = decoder.Frames.OrderByDescending(frame => frame.PixelWidth).First();
         }
-        Find<TextBlock>("Version").Text = version != null ? "v" + version : "";
-        Find<TextBlock>("Destination").Text = "Oxide keeps a separate copy in " + target;
-        Find<TextBlock>("Status").Text = "Quit Discord before installing or updating. Requires Node.js 24.";
         Find<Button>("Browse").Click += delegate {
-            try {
-                string folder = FolderPicker.Show(window, "Select the folder containing DiscordDevelopment.exe");
-                if (folder == null) return;
-                source = folder;
-                Refresh();
-            } catch (Exception e) {
-                Find<TextBlock>("Status").Text = e.Message;
+            if (source != null) {
+                source = null;
+            } else {
+                try {
+                    source = FolderPicker.Show(window, "Select the folder containing DiscordDevelopment.exe");
+                    if (source == null) return;
+                } catch (Exception e) {
+                    Find<TextBlock>("Status").Text = e.Message;
+                    return;
+                }
             }
+            Change("status");
         };
-        Find<Button>("Install").Click += delegate { Change(UseExisting ? "update" : "install"); };
+        Find<Button>("Install").Click += delegate { Change("install"); };
         Find<Button>("Remove").Click += delegate { Change("uninstall"); };
         Find<Button>("Launch").Click += delegate {
-            try { Process.Start(new ProcessStartInfo(app) { WorkingDirectory = target }); }
+            try { Process.Start(new ProcessStartInfo(state.launch) { WorkingDirectory = Path.GetDirectoryName(state.launch) }); }
             catch (Exception e) { Find<TextBlock>("Status").Text = e.Message; }
         };
         window.Closing += (sender, args) => args.Cancel = busy;
-        Refresh();
-        application.Run(window);
+        window.Loaded += delegate { Change("status"); };
+        try {
+            application.Run(window);
+        } finally {
+            if (Directory.Exists(temp)) Directory.Delete(temp, true);
+        }
     }
 }

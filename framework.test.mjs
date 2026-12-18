@@ -1,9 +1,13 @@
 import { settingsCatalog } from './settings.mjs';
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { applyMods, enabledMods, modPreferences } from './framework.mjs';
-import { oxideVersion, targetPlatform } from './phoenix.mjs';
+import { oxideVersion, targetPlatform, version } from './phoenix.mjs';
+import { installerState } from './install.mjs';
 import { assemblyVersion } from './windows/compile.mjs';
 import silentType from './mods/silent-type.json' with { type: 'json' };
 import streamQuality from './mods/stream-quality.json' with { type: 'json' };
@@ -123,4 +127,21 @@ test('Oxide version converts to a four-part Windows assembly version', () => {
   assert.match(assemblyVersion(oxideVersion), /^\d+\.\d+\.\d+\.0$/);
   assert.equal(assemblyVersion('1.2.3-beta.1'), '1.2.3.0');
   assert.throws(() => assemblyVersion('invalid'), /Invalid Oxide version/);
+});
+
+test('installers reject unrelated folders and only reuse a compatible Windows copy', t => {
+  const output = mkdtempSync(join(tmpdir(), 'oxide-test-'));
+  t.after(() => rmSync(output, { recursive: true, force: true }));
+  for (const platform of ['windows', 'macos'])
+    assert.throws(() => installerState(platform, output), /Only existing Discord/);
+
+  const build = { name: 'Discord Oxide', executable: 'DiscordDevelopment.exe', phoenix: version };
+  mkdirSync(join(output, '.oxide'));
+  writeFileSync(join(output, build.executable), '');
+  const file = join(output, '.oxide/build.json');
+  writeFileSync(file, JSON.stringify(build));
+  assert.equal(installerState('windows', output).reuse, true);
+  assert.equal(installerState('windows', output, 'local').sourcePath, 'local');
+  writeFileSync(file, JSON.stringify({ ...build, phoenix: '1.0.0' }));
+  assert.equal(installerState('windows', output).reuse, false);
 });
