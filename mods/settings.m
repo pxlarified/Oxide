@@ -5,6 +5,7 @@
 #import <libkern/OSCacheControl.h>
 
 static NSArray *mods;
+__attribute__((used)) static uint8_t modsVisible;
 static NSUserDefaults *preferences;
 
 static id valueFor(NSDictionary *mod, NSString *key) {
@@ -47,14 +48,48 @@ static BOOL replaceBytes(uintptr_t offset, NSData *before, NSData *after) {
 @property FirebirdPage *page;
 @property NSString *failure;
 @property id monitor;
+@property BOOL leaving;
 @end
+
+static BOOL sidebarPending;
+
+// GPUI caches the sidebar until its hover state changes. Send movement only
+// to the clicked view, after Rust has finished dispatching the Mods action.
+static void updateHover(NSView *view, NSPoint point) {
+    NSEvent *event = [NSEvent mouseEventWithType:NSEventTypeMouseMoved location:point
+        modifierFlags:NSEvent.modifierFlags timestamp:NSProcessInfo.processInfo.systemUptime
+        windowNumber:view.window.windowNumber context:nil eventNumber:0 clickCount:0 pressure:0];
+    [view mouseMoved:event];
+}
+
+static void refreshSidebar(NSWindow *window) {
+    sidebarPending = YES;
+    NSView *root = window.contentView;
+    NSPoint point = window.mouseLocationOutsideOfEventStream;
+    NSView *target = [root hitTest:[root.superview convertPoint:point fromView:nil]];
+    while (target && ![target isKindOfClass:NSClassFromString(@"GPUIView")]) target = target.superview;
+    target = target ?: root;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!sidebarPending || target.window != window || !window.isVisible) return;
+        updateHover(target, NSMakePoint(-1, -1));
+        updateHover(target, window.mouseLocationOutsideOfEventStream);
+        [target.layer setNeedsDisplay];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            if (sidebarPending) NSLog(@"Firebird sidebar did not rebuild after changing settings.");
+        });
+    });
+}
 
 @implementation FirebirdSettings
 - (void)close {
     if (!self.page) return;
     [NSEvent removeMonitor:self.monitor];
     self.monitor = nil;
-    [self.page removeFromSuperview];
+    modsVisible = 0;
+    sidebarPending = NO;
+    if (self.leaving) refreshSidebar(self.page.window);
+    self.leaving = NO;
+    [self.page transitionVisible:NO];
     self.page = nil;
 }
 
@@ -75,22 +110,42 @@ static BOOL replaceBytes(uintptr_t offset, NSData *before, NSData *after) {
 }
 
 - (void)open:(id)sender {
+    self.leaving = NO;
     if (self.page) return;
     NSWindow *window = NSApp.keyWindow ?: NSApp.mainWindow;
     if (!window || window.attachedSheet) return;
     self.page = [[FirebirdPage alloc] initWithFrame:window.contentView.bounds];
+    modsVisible = 1;
+    refreshSidebar(window);
     self.page.failure = self.failure;
     [window.contentView addSubview:self.page];
     [self resize:[NSNotification notificationWithName:NSWindowDidResizeNotification object:window]];
+    [self.page transitionVisible:YES];
     [window makeFirstResponder:self.page];
-    self.monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskKeyDown
+    __block BOOL pressedOutside = NO;
+    NSEventMask events = NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp | NSEventMaskKeyDown;
+    self.monitor = [NSEvent addLocalMonitorForEventsMatchingMask:events
         handler:^NSEvent *(NSEvent *event) {
             if (event.window != self.page.window) return event;
             if (event.type == NSEventTypeKeyDown) {
                 if (event.keyCode == 53 || event.modifierFlags & NSEventModifierFlagCommand) [self close];
             } else {
                 NSPoint point = [self.page.superview convertPoint:event.locationInWindow fromView:nil];
-                if (![self.page hitTest:point]) [self close];
+                BOOL outside = ![self.page hitTest:point];
+                if (event.type == NSEventTypeLeftMouseDown) {
+                    pressedOutside = outside;
+                } else {
+                    // Hold the sidebar layout until Phoenix dispatches the click.
+                    // Expanding the old section on mouse-down moves the target row.
+                    self.leaving = pressedOutside && outside;
+                    pressedOutside = NO;
+                    if (self.leaving) {
+                        FirebirdPage *page = self.page;
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            if (self.page == page && self.leaving) [self close];
+                        });
+                    }
+                }
             }
             return event;
         }];

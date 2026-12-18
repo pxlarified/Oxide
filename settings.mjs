@@ -49,7 +49,7 @@ export function installSettings(app, catalog) {
   const dir = join(app, 'Contents/Frameworks');
   mkdirSync(dir, { recursive: true });
   const library = join(dir, 'Firebird.dylib');
-  execFileSync('/usr/bin/clang', ['-arch', 'arm64', '-dynamiclib', '-fobjc-arc', '-framework', 'AppKit',
+  execFileSync('/usr/bin/clang', ['-arch', 'arm64', '-dynamiclib', '-fobjc-arc', '-framework', 'AppKit', '-framework', 'QuartzCore',
     '-DFIREBIRD_CATALOG="' + Buffer.from(JSON.stringify(catalog)).toString('base64') + '"',
     '-install_name', '@rpath/Firebird.dylib', fileURLToPath(new URL('./mods/settings.m', import.meta.url)),
     '-o', library], { stdio: 'inherit' });
