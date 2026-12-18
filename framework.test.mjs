@@ -156,6 +156,27 @@ test('a patch layout must match every site, including hex offsets from manifests
   assert.equal(matchesPatches(binary, { patches }), false);
 });
 
+test('settings preflight discards partial edits on mismatch while fixed patches stay strict', () => {
+  const binary = Buffer.from('00112233', 'hex');
+  const mods = [
+    { name: 'First', patches: [{ offset: 0, before: '00', after: 'aa' }] },
+    { name: 'Moved', patches: [
+      { offset: 1, before: '11', after: 'ff' },
+      { offset: 2, before: '00', after: 'ee' },
+    ] },
+    { name: 'Last', patches: [{ offset: 3, before: '33', after: 'bb' }] },
+  ];
+  const failures = [];
+  const edits = applyMods(binary, null, mods, {
+    validateOnly: true,
+    onMismatch(mod, offset) { failures.push([mod.name, offset]); },
+  });
+  assert.deepEqual(failures, [['Moved', 2]]);
+  assert.deepEqual(edits.map(edit => edit.name), ['First', 'Last']);
+  assert.throws(() => applyMods(binary, null, mods), /Unexpected bytes for Moved/);
+  assert.equal(binary.toString('hex'), '00112233');
+});
+
 test('Windows repairs use the installed sidebar even when the reported Phoenix version differs', () => {
   assert.equal(withSidebar({}, [])[0].layout, '101686');
   assert.equal(withSidebar({ sidebar: true }, [])[0].layout, '101686');

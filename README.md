@@ -17,7 +17,7 @@
 
 The installer has the green Oxide icon. It accepts any version of Discord Phoenix Development and patches a separate copy. The installed app uses the standard Discord icon.
 
-Discord updates can move the code a mod changes. Oxide lists any mods it skips during installation. Runtime mods can still run if the settings tab is unavailable. On Windows, quit Oxide and open `Oxide Settings.cmd` in the installation folder to manage them.
+Discord updates can move the code a mod changes. Oxide reports patch failures during installation and keeps each mod's switch and saved preferences. On Windows, quit Oxide and open `Oxide Settings.cmd` in the installation folder to manage mods if the settings tab is unavailable.
 
 Quit Discord before you start. On Windows, right-click the tray icon and choose **Quit Discord**. Download and open the installer for your platform.
 
@@ -196,7 +196,7 @@ Both `default` and `when` must match a choice. Oxide stores the selected string 
 
 ### Phoenix updates
 
-Oxide checks the expected bytes for Silent type and the settings sidebar on Windows and macOS. Phoenix 2.0.101991 uses a second layout for both. Windows records the matching sidebar layout so repairs and the settings editor can reverse the edits. The macOS runtime uses the layout to select the correct stack offsets and selection register. Stream quality remains unavailable on 2.0.101991.
+Oxide checks the expected bytes for Silent type and the settings sidebar on Windows and macOS. Phoenix 2.0.101991 uses a second layout for both. Windows records the matching sidebar layout so repairs and the settings editor can reverse the edits. The macOS runtime uses the layout to select the correct stack offsets and selection register. Stream quality's patch fails verification on 2.0.101991 even with its switch on.
 
 The offsets below describe Phoenix 2.0.101686. On Windows, SilentType returns at the local typing function at file offset `0xd68dd30`. At `0xd27f26f`, it jumps to cleanup at `0xd27fa09` before Phoenix builds the typing request.
 

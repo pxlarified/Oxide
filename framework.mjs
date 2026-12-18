@@ -16,7 +16,7 @@ export function matchesPatches(binary, mod) {
     binary.subarray(Number(offset), Number(offset) + before.length / 2).equals(Buffer.from(before, 'hex')));
 }
 
-export function applyMods(binary, build, mods, { validateOnly = false } = {}) {
+export function applyMods(binary, build, mods, { validateOnly = false, onMismatch } = {}) {
   if (build) {
     // Older installations stored a list of accepted source hashes.
     const hashes = Array.isArray(build.sha256) ? build.sha256 : [build.sha256];
@@ -25,8 +25,10 @@ export function applyMods(binary, build, mods, { validateOnly = false } = {}) {
   }
 
   const edits = [];
-  for (const { name, patches } of mods) {
+  for (const mod of mods) {
+    const { name, patches } = mod;
     if (!Array.isArray(patches) || !patches.length) throw new Error(`No patches for ${name}`);
+    const firstEdit = edits.length;
     for (const { offset, before, after } of patches) {
       const start = Number(offset);
       if (!Number.isSafeInteger(start) || start < 0 ||
@@ -36,8 +38,13 @@ export function applyMods(binary, build, mods, { validateOnly = false } = {}) {
         throw new Error(`Invalid patch for ${name} at ${offset}`);
 
       const end = start + before.length / 2;
-      if (!binary.subarray(start, end).equals(Buffer.from(before, 'hex')))
-        throw new Error(`Unexpected bytes for ${name} at ${offset}`);
+      if (!binary.subarray(start, end).equals(Buffer.from(before, 'hex'))) {
+        if (!validateOnly || !onMismatch) throw new Error(`Unexpected bytes for ${name} at ${offset}`);
+        // A mod's edits must succeed together. Keep other verified edits.
+        edits.length = firstEdit;
+        onMismatch(mod, start);
+        break;
+      }
       const conflict = edits.find(edit => start < edit.end && edit.start < end);
       if (conflict) throw new Error(`${name} overlaps ${conflict.name} at ${offset}`);
       edits.push({ name, start, end, bytes: Buffer.from(after, 'hex') });

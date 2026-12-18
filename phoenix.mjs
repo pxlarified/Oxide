@@ -103,32 +103,32 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
     if (!settings && mod.runtime)
       throw new Error(`${id} requires the Oxide runtime. Remove --no-settings.`);
   }
-  const skipped = [];
-  function compatible(mod) {
-    if (matchesPatches(binary, mod)) return true;
-    skipped.push(mod.name);
-    return false;
-  }
-  const available = settings ? catalog.filter(compatible) : catalog;
-  const patches = settings ? available.filter(mod => mod.patches.length || !mod.runtime) : enabledMods(catalog);
+  const patches = settings ? catalog.filter(mod => mod.patches.length || !mod.runtime) : enabledMods(catalog);
   const layouts = windows ? windowsSidebars : macSidebars;
   const sidebar = settings && layouts.find(layout => matchesPatches(binary, layout));
   build.sidebar = sidebar?.layout ?? false;
-  if (settings && !sidebar) skipped.push('Oxide settings');
   if (windows && sidebar) patches.unshift(sidebar);
   if (windows && values.output !== undefined) build.sha256 = hash('sha256', binary);
-  const edits = applyMods(binary, previous, patches, { validateOnly: settings });
+  const edits = applyMods(binary, previous, patches, {
+    validateOnly: settings,
+    onMismatch(mod, offset) {
+      console.warn(`${mod.name} patch failed at 0x${offset.toString(16)}. The original bytes were preserved.`);
+      // Keep the mod and its switch state. Only verified writes belong in
+      // the runtime catalog, which is also used to undo patches on repair.
+      mod.patches = [];
+    },
+  });
   if (settings && !windows) loadSettings(binary);
   for (const edit of edits) console.log(edit.name, '0x' + edit.start.toString(16), edit.bytes.toString('hex'));
-  if (skipped.length) {
-    console.warn('Skipped incompatible mods: ' + skipped.join(', ') + '.');
-    if (windows && !build.sidebar) console.warn('Use Oxide Settings.cmd to manage mods.');
+  if (settings && !sidebar) {
+    console.warn('The Oxide settings tab is unavailable on this Phoenix build.');
+    if (windows) console.warn('Use Oxide Settings.cmd to manage mods.');
   }
   if (values.output === undefined) return console.log('Check passed. No files written.');
 
   const destination = update ? { output: source, existing: true } : checkOutput(source, values.output, platform);
   const install = windows ? buildWindows : buildMacOS;
-  install({ source, ...destination, ...build, edits, catalog: available, settings, bundled, oxideVersion });
+  install({ source, ...destination, ...build, edits, catalog, settings, bundled, oxideVersion });
 }
 
 if (import.meta.main) {
