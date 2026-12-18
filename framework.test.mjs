@@ -2,7 +2,8 @@ import { settingsCatalog } from './settings.mjs';
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
 import { test } from 'node:test';
-import { applyMods } from './framework.mjs';
+import { applyMods, enabledMods, modPreferences } from './framework.mjs';
+import { targetPlatform } from './phoenix.mjs';
 import silentType from './mods/silent-type.json' with { type: 'json' };
 
 test('a later conflict leaves the entire input untouched', () => {
@@ -14,8 +15,16 @@ test('a later conflict leaves the entire input untouched', () => {
   assert.equal(binary.toString('hex'), '00112233');
 });
 
+test('platform selection accepts Node host names and explicit targets', () => {
+  assert.equal(targetPlatform('win32'), 'windows');
+  assert.equal(targetPlatform('windows'), 'windows');
+  assert.equal(targetPlatform('darwin'), 'macos');
+  assert.equal(targetPlatform('macos'), 'macos');
+  assert.throws(() => targetPlatform('linux'), /--platform/);
+});
+
 test('SilentType changes TBZ W22, bit 0 to B with the same cleanup destination', () => {
-  const { offset, before, after } = silentType.patches.find(patch => patch.offset === '0xb767264');
+  const { offset, before, after } = silentType.patches.macos.find(patch => patch.offset === '0xb767264');
   const original = Buffer.from(before, 'hex').readUInt32LE();
   const patched = Buffer.from(after, 'hex').readUInt32LE();
   assert.equal(original & 0xfff8001f, 0x36000016);
@@ -23,6 +32,23 @@ test('SilentType changes TBZ W22, bit 0 to B with the same cleanup destination',
   const target = Number(offset) + ((original << 13) >> 18) * 4;
   assert.equal(target, 0xb767614);
   assert.equal(Number(offset) + ((patched << 6) >> 6) * 4, target);
+});
+
+test('Windows SilentType jumps to the original cleanup and respects saved switches', () => {
+  const mod = { ...silentType, patches: silentType.patches.windows };
+  const catalog = settingsCatalog(new Map([['silent-type', mod]]), ['silent-type']);
+  const saved = modPreferences(catalog, { 'silent-type.local': false });
+  const [enabled] = enabledMods(catalog, saved);
+  assert.equal(enabled.patches.length, 1);
+  const [{ offset, before, after }] = enabled.patches;
+  const original = Buffer.from(before, 'hex');
+  const patched = Buffer.from(after, 'hex');
+  assert.equal(original.readUInt16BE(), 0x0f84); // JE rel32
+  assert.equal(patched.readUInt16BE(), 0x90e9); // NOP, JMP rel32
+  const target = offset + original.length + original.readInt32LE(2);
+  assert.equal(target, 0xd27fa09);
+  assert.equal(offset + patched.length + patched.readInt32LE(2), target);
+  assert.deepEqual(enabledMods(catalog, { ...saved, 'silent-type': false }), []);
 });
 
 test('Settings validates disabled mods without baking their patches into the executable', () => {

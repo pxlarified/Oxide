@@ -4,7 +4,7 @@
   <br>
 </h1>
 
-<h4 align="center">Client mods for Discord Phoenix on Apple Silicon.</h4>
+<h4 align="center">Client mods for Discord Phoenix on Windows x64 and Apple Silicon.</h4>
 
 <p align="center">
   <img alt="Discord Phoenix 2.0.101686" src="https://img.shields.io/badge/Discord_Phoenix-2.0.101686-5865F2?style=flat-square">
@@ -15,30 +15,56 @@
 
 [SilentType](mods/silent-type.json) hides the animated dots on your avatar in the server member list and stops Phoenix from sending typing notifications. You can still see when other members type.
 
-The patcher builds Discord Firebird as a separate copy of Discord Development. It checks the original executable against the SHA-256 hash in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
+The patcher builds Discord Firebird as a separate copy of Discord Development. It checks the original executable against the SHA-256 hashes in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
 
 ## Getting started
 
-Install Node.js 24 and the Xcode Command Line Tools for Settings. Put Discord Development 2.0.101686 in `/Applications`. Run these commands in `discord/` to check compatibility and build the app.
+Install Node.js 24 and run the commands from `discord/`. Firebird selects the host platform by default. Use `--platform windows` or `--platform macos` to override it. The aliases `win` and `osx` also work. You can check either platform and build the Windows folder on any host. Building and signing a macOS app requires macOS and the Xcode Command Line Tools.
+
+Without `--output`, the patcher checks compatibility without writing files. Reuse an output path to replace a previous Firebird build after verification. Choose a separate folder outside the source. The patcher rejects symbolic links and unrelated output folders.
+
+### Windows x64
+
+Use the folder containing `DiscordDevelopment.exe` and `discord-packaging.json` from [Discord's Phoenix Development 2.0.101686 package](https://development.dl2.discordapp.net/distro/phoenix/development/win/x64/2.0.101686/full.distro). To extract a downloaded `full.distro` in an empty folder, run these commands there.
+
+```powershell
+node -e "require('fs').createReadStream('full.distro').pipe(require('zlib').createBrotliDecompress()).pipe(require('fs').createWriteStream('phoenix.tar'))"
+tar -xf phoenix.tar files
+```
+
+Back in `discord/`, pass the extracted folder as `--source`. For example, if you extracted the package in `C:\Phoenix`, run
+
+```powershell
+node phoenix.mjs --source "C:\Phoenix\files"
+node phoenix.mjs --platform windows --source "C:\Phoenix\files" --output "$env:LOCALAPPDATA\Discord Firebird"
+```
+
+You can omit `--source` for installations under `%LOCALAPPDATA%\DiscordPhoenix` or `%LOCALAPPDATA%\DiscordDevelopment`, including their `app-2.0.101686` subfolders. Quit the original and launch `DiscordDevelopment.exe` in the output folder. Keep the helper files alongside it. The edits invalidate the copy's original Windows signature.
+
+### macOS arm64
+
+Put Discord Development 2.0.101686 in `/Applications`. Run these commands to check compatibility and build the app.
 
 ```sh
 node phoenix.mjs
 node phoenix.mjs --output "$HOME/Applications/Discord Firebird.app"
 ```
 
-Use `--source "/path/to/Discord Development.app"` if you keep the original elsewhere. Reuse the same output path to replace an existing Discord Firebird build. The patcher verifies the new build before swapping the apps. It refuses to replace other apps or symbolic links. Without `--output`, the patcher checks the selected mods without writing files.
+Use `--source "/path/to/Discord Development.app"` if you keep the original elsewhere.
 
 Quit Discord Development or the previous SilentType copy before opening Discord Firebird. Both copies use the same bundle identifier and may share profile data. The local signature can affect Keychain access, permissions and notifications. To switch back, quit the copy and open the original.
 
 ## Managing mods
 
-Open User Settings and choose Mods under Firebird. [Firebird](mods/sidebar.h) inserts the section into Phoenix's sidebar. The [controls](mods/page.h) use an AppKit view over the right pane. Select another settings item to leave Mods.
+Firebird includes Settings and every registered mod by default. SilentType starts enabled. To choose a different set of initially enabled mods, pass their IDs on the command line. Disabling a mod preserves its individual settings.
 
-Firebird includes Settings and every registered mod by default. SilentType starts enabled. To choose a different set of initially enabled mods, pass their IDs on the command line. Firebird saves your choices in the `app.firebird.mods` preferences domain across builds. Quit and reopen Firebird to apply them. Disabling a mod preserves its individual settings.
+On Windows, quit Firebird and open `Firebird Settings.cmd` in the output folder. Enter an option number to change it, then enter `S` to save or `Q` to cancel. Saving verifies the executable and writes the selected edits to the copy. Rebuilding in the same folder preserves your choices.
+
+On macOS, open User Settings and choose Mods under Firebird. [Firebird](mods/sidebar.h) inserts the section into Phoenix's sidebar. The [controls](mods/page.h) use an AppKit view over the right pane. Firebird saves your choices in the `app.firebird.mods` preferences domain. Quit and reopen Firebird to apply them through the signed native library at startup.
 
 SilentType has separate switches for local dots and outgoing notifications. Other people can see you type if you turn off outgoing suppression, even if you hide your local dots.
 
-Settings loads a signed native library that applies the selected patches in memory at startup. Use `--no-settings` to skip the manager and apply the selected mods with their default settings on disk. Without mod IDs, this applies SilentType.
+Use `--no-settings` to skip the manager and apply the selected mods with their default settings on disk. Without mod IDs, this applies SilentType.
 
 ## Testing
 
@@ -46,7 +72,7 @@ Run `node --test` in `discord/`. To check SilentType in Discord, open the member
 
 ## Adding mods
 
-Add a JSON file in [mods](mods/) and register its filename without the extension in `build.mods` in [phoenix.mjs](phoenix.mjs). Each patch needs a file offset and equal-length hex strings in disk byte order. The [framework](framework.mjs) checks the expected bytes and rejects overlapping edits before changing the executable.
+Add a JSON file in [mods](mods/) and register its filename without the extension in `mods` in [phoenix.mjs](phoenix.mjs). Provide separate `patches.macos` and `patches.windows` arrays. Each patch needs a file offset and equal-length hex strings in disk byte order. The [framework](framework.mjs) checks the expected bytes and rejects overlapping edits before changing the executable.
 
 For optional switches, add a `settings` object like the one in [SilentType](mods/silent-type.json). Each key needs a `label` and a boolean `default`. Set `setting` on each patch that the switch controls. Patches without a key apply whenever the mod is enabled. Keep keys stable across builds so saved preferences still match. Settings validates all patches together, including disabled ones.
 
@@ -58,9 +84,14 @@ For a dropdown, declare the choices and use `when` on each patch that depends on
   "settings": {
     "mode": { "label": "Mode", "choices": ["Normal", "Quiet"], "default": "Normal" }
   },
-  "patches": [
-    { "offset": 0, "before": "01", "after": "00", "setting": "mode", "when": "Quiet" }
-  ]
+  "patches": {
+    "macos": [
+      { "offset": 0, "before": "01", "after": "00", "setting": "mode", "when": "Quiet" }
+    ],
+    "windows": [
+      { "offset": 1, "before": "02", "after": "00", "setting": "mode", "when": "Quiet" }
+    ]
+  }
 }
 ```
 
@@ -70,6 +101,8 @@ Run `node phoenix.mjs --list` to list available mods. Separate multiple mod IDs 
 
 ## Phoenix updates
 
-An update can remove the patches. The sidebar hook runs at `0x2e92bc` after Phoenix builds its list of user settings. Verify the list layout, the string constructor at `0x7c15118` and the list grow function at `0x2dcc00` before moving to another build. Check the right pane at the default zoom and after resizing the window.
+On Windows, SilentType returns at the local typing function at file offset `0xd68dd30`. At `0xd27f26f`, it jumps to cleanup at `0xd27fa09` before Phoenix builds the typing request.
+
+On macOS, the sidebar hook runs at `0x2e92bc` after Phoenix builds its list of user settings. Verify the list layout, the string constructor at `0x7c15118` and the list grow function at `0x2dcc00` before moving to another build. Check the right pane at the default zoom and after resizing the window.
 
 On this build, SilentType returns at the start of the local typing function at `0xb9f9ae8`. At `0xb767264`, it jumps to cleanup at `0xb767614` before Phoenix builds the typing request. Check both code paths on each new build before updating the offsets, expected bytes, tests and executable hash.

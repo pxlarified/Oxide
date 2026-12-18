@@ -1,7 +1,8 @@
 import { hash } from 'node:crypto';
 
 export function applyMods(binary, build, mods, { validateOnly = false } = {}) {
-  if (hash('sha256', binary) !== build.sha256)
+  const hashes = Array.isArray(build.sha256) ? build.sha256 : [build.sha256];
+  if (!hashes.includes(hash('sha256', binary)))
     throw new Error('Unsupported executable. Check the Phoenix build and architecture.');
 
   const edits = [];
@@ -27,4 +28,25 @@ export function applyMods(binary, build, mods, { validateOnly = false } = {}) {
   if (validateOnly) return edits;
   for (const { start, bytes } of edits) bytes.copy(binary, start);
   return edits;
+}
+
+export function modPreferences(catalog, saved = {}) {
+  const values = {};
+  for (const mod of catalog) {
+    values[mod.id] = typeof saved[mod.id] === 'boolean' ? saved[mod.id] : mod.enabled;
+    for (const [key, option] of Object.entries(mod.settings)) {
+      const name = mod.id + '.' + key;
+      const valid = option.choices ? option.choices.includes(saved[name]) : typeof saved[name] === 'boolean';
+      values[name] = valid ? saved[name] : option.default;
+    }
+  }
+  return values;
+}
+
+export function enabledMods(catalog, preferences = modPreferences(catalog)) {
+  return catalog.filter(mod => preferences[mod.id]).map(mod => ({
+    ...mod,
+    patches: mod.patches.filter(({ setting, when }) =>
+      !setting || preferences[mod.id + '.' + setting] === (when ?? true)),
+  })).filter(mod => mod.patches.length);
 }
