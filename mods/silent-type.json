@@ -1,0 +1,16 @@
+{
+  "name": "SilentType",
+  "description": "Hide your typing dots in the member list and suppress outgoing typing notifications.",
+  "patches": [
+    {
+      "offset": "0xb767264",
+      "before": "961d0036",
+      "after": "ec000014"
+    },
+    {
+      "offset": "0xb9f9ae8",
+      "before": "fc6fbaa9",
+      "after": "c0035fd6"
+    }
+  ]
+}
