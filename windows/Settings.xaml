@@ -53,8 +53,8 @@
     <TextBlock x:Name="Notice" DockPanel.Dock="Bottom" TextWrapping="Wrap" MaxWidth="696"
                Foreground="{DynamicResource Primary}" Margin="16,0,32,0"/>
     <ScrollViewer VerticalScrollBarVisibility="Visible" Focusable="True">
-      <StackPanel x:Name="Cards" Margin="16,64,16,48" MaxWidth="696">
-        <TextBlock FontWeight="SemiBold" FontSize="24" Margin="0,0,0,29" Text="Mods"/>
+      <StackPanel x:Name="Cards" Margin="16,62,16,48" MaxWidth="696">
+        <TextBlock FontWeight="SemiBold" FontSize="24" Margin="0,0,0,32" Text="Mods"/>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

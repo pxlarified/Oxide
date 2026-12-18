@@ -68,14 +68,14 @@ namespace Firebird
                 master.Checked += delegate { options.IsEnabled = master.IsChecked == true; };
                 master.Unchecked += delegate { options.IsEnabled = master.IsChecked == true; };
                 var description = new TextBlock {
-                    Text = mod.description, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 64, 0)
+                    Text = mod.description, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 64, 0)
                 };
                 description.SetResourceReference(TextBlock.ForegroundProperty, "Secondary");
                 rows.Children.Add(description);
                 foreach (var pair in mod.settings)
                     Row(options, mod, mod.id + "." + pair.Key, pair.Value.label, pair.Value.choices);
                 rows.Children.Add(options);
-                rows.Margin = new Thickness(0, 0, 0, 32);
+                rows.Margin = new Thickness(0, 0, 0, 34);
                 cards.Children.Add(rows);
             }
         }
@@ -87,7 +87,7 @@ namespace Firebird
 
         Control Row(Panel parent, Manifest mod, string key, string label, string[] choices)
         {
-            var row = new DockPanel { Margin = new Thickness(0, key == mod.id ? 0 : 20, 0, 0) };
+            var row = new DockPanel { Margin = new Thickness(0, key == mod.id ? 0 : 34, 0, 0) };
             Control input;
             if (choices == null) {
                 var toggle = new CheckBox { IsChecked = (bool)Preferences[key] };
@@ -111,7 +111,7 @@ namespace Firebird
             row.Children.Add(input);
             row.Children.Add(new TextBlock {
                 Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 12, 0), FontWeight = key == mod.id ? FontWeights.SemiBold : FontWeights.Normal,
+                Margin = new Thickness(0, 0, 12, 0), FontWeight = FontWeights.SemiBold,
                 FontSize = 16
             });
             parent.Children.Add(row);

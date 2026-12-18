@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const views = ['windows/Settings.xaml', 'windows/Tab.xaml'];
+const views = ['windows/Settings.xaml'];
 const runtime = ['windows/Host.cs', 'windows/Settings.cs', 'windows/Theme.cs', 'windows/Mod.cs', ...views];
 
 function compile(output, files, resources, icon) {
@@ -43,7 +43,7 @@ if (import.meta.main) {
   } else {
     const mods = readdirSync(join(root, 'mods')).filter(file => /\.(cs|json)$/.test(file));
     compile(resolve(process.argv[2] ?? 'Firebird.exe'), ['windows/Installer.cs'], [
-      'windows/Installer.xaml', 'windows/compile.mjs', 'windows/install.mjs', ...runtime,
+      'windows/Installer.xaml', 'windows/compile.mjs', 'windows/install.mjs', 'windows/sidebar.mjs', ...runtime,
       'phoenix.mjs', 'framework.mjs', 'macos.mjs', 'settings.mjs', 'windows.mjs',
       'windows-settings.mjs', ...mods.map(file => 'mods/' + file),
     ]);

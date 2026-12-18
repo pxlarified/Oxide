@@ -5,6 +5,7 @@ import {
 import { dirname, join } from 'node:path';
 import { applyMods, enabledMods, modPreferences } from './framework.mjs';
 import { compileRuntime } from './windows/compile.mjs';
+import { sidebar } from './windows/sidebar.mjs';
 
 const appName = 'Discord Firebird';
 
@@ -38,7 +39,7 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
   if (settings) {
     build.catalog = catalog;
     build.preferences = modPreferences(catalog, previous?.preferences);
-    applyMods(binary, build, enabledMods(catalog, build.preferences));
+    applyMods(binary, build, [sidebar, ...enabledMods(catalog, build.preferences)]);
   }
 
   const temp = mkdtempSync(join(dirname(output), '.phoenix-'));
@@ -59,6 +60,8 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
     writeFileSync(join(dir, 'build.json'), JSON.stringify(build));
     if (settings) {
       compileRuntime(app, dir, catalog);
+      mkdirSync(join(dir, 'windows'), { recursive: true });
+      copyFileSync(join(import.meta.dirname, 'windows/sidebar.mjs'), join(dir, 'windows/sidebar.mjs'));
       for (const file of ['framework.mjs', 'windows-settings.mjs'])
         copyFileSync(join(import.meta.dirname, file), join(dir, file));
       writeFileSync(join(app, 'Firebird Settings.cmd'),

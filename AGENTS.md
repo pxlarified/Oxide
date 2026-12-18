@@ -6,7 +6,7 @@ Firebird builds a modified copy of Discord Phoenix for Windows x64 and macOS arm
 
 Run commands in `discord/` with Node.js 24 or newer. Build the installer with `node windows/compile.mjs` on Windows x64. Keep generated binaries outside Git. The installer embeds the framework, manifests, runtime sources and XAML. Include new runtime files in the compiler resource list.
 
-Windows mods extend `Firebird.Mod`. Declare their switches and choices in the JSON manifest. Keep settings keys stable when changing defaults. Read Phoenix accessibility information off the input thread. Use the native `user-settings-content` pane and visible sidebar tab bounds for placement. Verify the Firebird row after scrolling, expanding Account and resizing the window.
+Windows mods extend `Firebird.Mod`. Declare their switches and choices in the JSON manifest. Keep settings keys stable when changing defaults. Read Phoenix accessibility information off the input thread. Phoenix owns the Firebird tab and title through `windows/sidebar.mjs`. Its empty renderer exposes an unnamed pane with the same bounds as `user-settings-content`. Verify Firebird is a native TabItem below Notifications and check scrolling, resizing and theme changes in Ash and Light.
 
 ## Local Windows folders
 

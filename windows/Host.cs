@@ -10,8 +10,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Markup;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -25,6 +23,7 @@ namespace Firebird
             int left, int top, int width, int height, uint flags);
         readonly HwndSource source;
         readonly IntPtr owner;
+        Rect placed = Rect.Empty;
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref System.Drawing.Point point);
         public IntPtr Handle { get { return source.Handle; } }
 
@@ -45,9 +44,12 @@ namespace Firebird
         public void Place(Rect bounds)
         {
             var point = new System.Drawing.Point((int)bounds.X, (int)bounds.Y);
-            if (ClientToScreen(owner, ref point))
-                SetWindowPos(source.Handle, IntPtr.Zero, point.X, point.Y,
-                    (int)bounds.Width, (int)bounds.Height, 0x54); // Keep z order and focus
+            if (!ClientToScreen(owner, ref point)) return;
+            var screen = new Rect(point.X, point.Y, bounds.Width, bounds.Height);
+            if (screen == placed) return;
+            const uint keepFocusAndOrder = 0x14, showWindow = 0x40;
+            if (SetWindowPos(source.Handle, IntPtr.Zero, point.X, point.Y,
+                (int)bounds.Width, (int)bounds.Height, keepFocusAndOrder | showWindow)) placed = screen;
         }
 
         public void SetIcon(string icon, string label)
@@ -66,24 +68,80 @@ namespace Firebird
         }
     }
 
+    // Phoenix uses the same viewport on every page, including an empty
+    // section. Measure it once per dialog size and reuse it on tab changes.
+    sealed class SettingsView
+    {
+        static readonly PropertyCondition title = new PropertyCondition(
+            AutomationElement.AutomationIdProperty, "settings-page-title");
+        static readonly PropertyCondition panel = new PropertyCondition(
+            AutomationElement.AutomationIdProperty, "user-settings-content");
+        static readonly PropertyCondition panes = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Pane);
+        Rect viewport = Rect.Empty;
+        Rect lastAnchor;
+        Size lastSize;
+
+        public void Reset()
+        {
+            viewport = Rect.Empty;
+        }
+
+        static Rect Measure(AutomationElement root, Rect anchor, bool firebird)
+        {
+            if (!firebird) {
+                var native = root.FindFirst(TreeScope.Descendants, panel);
+                return native == null ? Rect.Empty : native.Cached.BoundingRectangle;
+            }
+            // The empty renderer has an unnamed Pane below the breadcrumb.
+            var closest = Rect.Empty;
+            foreach (AutomationElement candidate in root.FindAll(TreeScope.Descendants, panes)) {
+                var box = candidate.Cached.BoundingRectangle;
+                if (box.IsEmpty || box.Top <= anchor.Bottom || box.Left > anchor.Left ||
+                    box.Right <= anchor.Right || box.Height < 100) continue;
+                if (closest.IsEmpty || box.Top < closest.Top) closest = box;
+            }
+            return closest;
+        }
+
+        public void Read(AutomationElement root, Rect client, Layout layout)
+        {
+            // AccessKit replaces nodes during navigation. Read name and bounds
+            // together and only retain geometry between snapshots.
+            var request = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
+            request.Add(AutomationElement.NameProperty);
+            request.Add(AutomationElement.BoundingRectangleProperty);
+            using (request.Activate()) {
+                var heading = root.FindFirst(TreeScope.Descendants, title);
+                if (heading == null) {
+                    Reset();
+                    return;
+                }
+                layout.InSettings = true;
+                var anchor = heading.Cached.BoundingRectangle;
+                if (anchor.IsEmpty) return;
+                bool firebird = heading.Cached.Name == "Firebird";
+                if (viewport.IsEmpty || lastSize != client.Size || lastAnchor != anchor) {
+                    viewport = Measure(root, anchor, firebird);
+                    viewport.Intersect(client);
+                    if (!viewport.IsEmpty) viewport.Offset(-client.X, -client.Y);
+                    lastSize = client.Size;
+                    lastAnchor = anchor;
+                }
+                if (firebird) layout.Content = viewport;
+            }
+        }
+    }
+
     sealed class Layout
     {
-        public Rect Sidebar = Rect.Empty;
-        public Rect Tab = Rect.Empty;
-        public Rect Selected = Rect.Empty;
-        public Rect Subsections = Rect.Empty;
-        public Rect Heading = Rect.Empty;
-        public string Title;
+        public bool InSettings;
         public Rect Content = Rect.Empty;
         public readonly List<Member> Members = new List<Member>();
         public readonly List<Channel> Channels = new List<Channel>();
 
         static readonly System.Windows.Automation.Condition targets = new OrCondition(
-            new PropertyCondition(AutomationElement.AutomationIdProperty, "user-settings-content"),
             new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "sidebar-channel"),
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)),
-            new PropertyCondition(AutomationElement.AutomationIdProperty, "settings-page-title"),
-            new PropertyCondition(AutomationElement.NameProperty, "Settings pages"),
             new PropertyCondition(AutomationElement.AutomationIdProperty, "member-list-aside"),
             new PropertyCondition(AutomationElement.AutomationIdProperty, "member-list-scroller"),
             new PropertyCondition(AutomationElement.NameProperty, "Members"));
@@ -96,24 +154,19 @@ namespace Firebird
             return rect;
         }
 
-        public static Layout Read(IntPtr window, Rect client, bool members)
+        public static Layout Read(IntPtr window, Rect client, SettingsView settings, bool members)
         {
             var layout = new Layout();
             var root = AutomationElement.FromHandle(window);
+            settings.Read(root, client, layout);
+            if (layout.InSettings || !members) return layout;
+
             AutomationElement list = null;
-            AutomationElement sidebar = null;
-            Rect title = Rect.Empty;
             foreach (AutomationElement item in root.FindAll(TreeScope.Descendants, targets)) {
                 var info = item.Current;
-                if (info.AutomationId == "settings-page-title") {
-                    layout.Title = info.Name;
-                    title = Relative(item, client);
-                    continue;
-                }
                 var bounds = Relative(item, client);
                 if (bounds.IsEmpty || info.IsOffscreen) continue;
-                if (info.AutomationId == "user-settings-content") layout.Content = bounds;
-                else if (info.AutomationId == "sidebar-channel") {
+                if (info.AutomationId == "sidebar-channel") {
                     var actions = item.FindAll(TreeScope.Descendants,
                         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
                     layout.Channels.Add(new Channel {
@@ -123,24 +176,8 @@ namespace Firebird
                 }
                 else if (info.AutomationId.StartsWith("member-list-") ||
                         (info.Name == "Members" && bounds.Height > 100)) list = item;
-                else if (info.Name == "Settings pages" && bounds.Width > 100 && bounds.Height > layout.Sidebar.Height) {
-                    sidebar = item;
-                    layout.Sidebar = bounds;
-                }
             }
-            if (!layout.Content.IsEmpty) {
-                // Phoenix reports a 1x1 anchor at the left centre of its settings
-                // title. Leave the native close button and divider unobstructed.
-                var panel = layout.Content;
-                if (!title.IsEmpty && panel.Width > 100 && title.Top < panel.Top) {
-                    double halfHeight = panel.Top - title.Top;
-                    layout.Heading = new Rect(title.Left, title.Top - halfHeight * 0.75,
-                        Math.Max(0, panel.Right - title.Left - 2 * halfHeight), halfHeight * 1.5);
-                }
-                layout.ReadNavigation(sidebar ?? root, client);
-                return layout;
-            }
-            if (!members || list == null) return layout;
+            if (list == null) return layout;
             var request = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
             request.Add(AutomationElement.BoundingRectangleProperty);
             request.Add(AutomationElement.NameProperty);
@@ -158,45 +195,6 @@ namespace Firebird
             }
             return layout;
         }
-
-        void ReadNavigation(AutomationElement sidebar, Rect client)
-        {
-            var tab = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem);
-            var nitro = sidebar.FindFirst(TreeScope.Descendants,
-                new AndCondition(tab, new PropertyCondition(AutomationElement.NameProperty, "Nitro")));
-            if (nitro != null) {
-                var bounds = nitro.Current.BoundingRectangle;
-                if (!bounds.IsEmpty) {
-                    bounds.Offset(-client.Left, -client.Top);
-                    double scale = bounds.Height / 40;
-                    // The native section heading starts 26 px above Nitro. Use
-                    // only the empty space before it, including at non-default zoom.
-                    var row = new Rect(bounds.Left, bounds.Top - 55 * scale, bounds.Width, 28 * scale);
-                    if (Sidebar.IsEmpty)
-                        Sidebar = new Rect(bounds.Left, Content.Top + 85 * scale,
-                            bounds.Width, Math.Max(0, Content.Height - 85 * scale));
-                    if (Sidebar.Contains(row)) Tab = row;
-                }
-            }
-            if (String.IsNullOrEmpty(Title)) return;
-            var name = new PropertyCondition(AutomationElement.NameProperty, Title);
-            var active = sidebar.FindFirst(TreeScope.Descendants, new AndCondition(tab, name,
-                new PropertyCondition(SelectionItemPattern.IsSelectedProperty, true)));
-            if (active == null) return;
-            var selection = Relative(active, client);
-            if (Sidebar.Contains(selection)) Selected = selection;
-
-            // Phoenix puts a vertical marker beside the active subpage, inside
-            // a separate group with the same accessible name as the tab.
-            var group = sidebar.FindFirst(TreeScope.Descendants, new AndCondition(name,
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Group)));
-            if (group == null) return;
-            var links = Relative(group, client);
-            if (links.IsEmpty || Math.Abs(links.Width - selection.Width) > 1) return;
-            double unit = links.Width / 220;
-            Subsections = new Rect(links.Left + 18 * unit, links.Top, 4 * unit, links.Height);
-            Subsections.Intersect(Sidebar);
-        }
     }
 
     sealed class Host : IDisposable
@@ -208,7 +206,11 @@ namespace Firebird
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, int key, int data);
+
         readonly Client client = new Client();
+        readonly SettingsView view = new SettingsView();
         readonly Settings settings;
         readonly Theme theme;
         readonly Process process;
@@ -217,53 +219,20 @@ namespace Firebird
         readonly Dictionary<Rect, Pane> decorations = new Dictionary<Rect, Pane>();
         readonly HashSet<Rect> visible = new HashSet<Rect>();
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-        Pane tab, page, header, inactive, marker;
-        readonly ToggleButton button;
-        readonly TextBlock caption = new TextBlock {
-            Text = "Firebird", FontFamily = new FontFamily("Segoe UI"), FontSize = 16,
-            FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
-        };
-        readonly Border headerBackground;
-        readonly DockPanel inactiveRow = new DockPanel();
-        readonly TextBlock inactiveLabel = new TextBlock {
-            FontFamily = new FontFamily("Segoe UI"), FontSize = 16,
-            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        readonly Border guideline = new Border();
+        Pane page;
         bool reading;
-        bool focused;
-        string title;
-        Rect content;
 
         Host()
         {
             settings = new Settings();
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("windows/Tab.xaml"))
-                button = (ToggleButton)XamlReader.Load(stream);
-            headerBackground = new Border { Child = caption };
-            headerBackground.SetResourceReference(Border.BackgroundProperty, "Surface");
-            caption.SetResourceReference(TextBlock.ForegroundProperty, "Primary");
-            // Keep the Phoenix glyph visible. Only the background and caption
-            // need replacing. Both overlays pass clicks through to Discord.
-            var icon = new Border { Width = 40, BorderThickness = new Thickness(10) };
-            icon.SetResourceReference(Border.BorderBrushProperty, "Sidebar");
-            icon.SetResourceReference(Border.BackgroundProperty, "Inactive");
-            var label = new Border { Child = inactiveLabel };
-            label.SetResourceReference(Border.BackgroundProperty, "Sidebar");
-            inactiveLabel.SetResourceReference(TextBlock.ForegroundProperty, "Label");
-            inactiveRow.Children.Add(icon);
-            inactiveRow.Children.Add(label);
-            guideline.SetResourceReference(Border.BackgroundProperty, "Sidebar");
-            theme = new Theme(settings.Page, button, headerBackground, inactiveRow, guideline);
-            button.Checked += delegate {
-                focused = true;
-                page = new Pane(client.Window, settings.Page);
-                page.Place(content);
-                settings.Page.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            theme = new Theme(settings.Page);
+            settings.Page.PreviewKeyDown += (sender, e) => {
+                if (e.Key != Key.Escape) return;
+                e.Handled = true;
+                SetForegroundWindow(client.Window);
+                PostMessage(client.Window, 0x100, 0x1B, 0x00010001); // WM_KEYDOWN, Escape
+                PostMessage(client.Window, 0x101, 0x1B, unchecked((int)0xC0010001));
             };
-            button.Unchecked += delegate { if (page != null) ClosePage(); };
-            button.PreviewKeyDown += (sender, e) => { if (e.Key == Key.Escape) ClosePage(); };
-            settings.Page.PreviewKeyDown += (sender, e) => { if (e.Key == Key.Escape) ClosePage(); };
             settings.Changed += Restart;
             foreach (Type type in Assembly.GetExecutingAssembly().GetTypes().Where(t => t.IsSubclassOf(typeof(Mod)) && !t.IsAbstract)) {
                 var mod = (Mod)Activator.CreateInstance(type);
@@ -303,66 +272,35 @@ namespace Firebird
         void ClosePage()
         {
             if (page != null) page.Dispose();
-            if (header != null) header.Dispose();
-            if (inactive != null) inactive.Dispose();
-            if (marker != null) marker.Dispose();
             page = null;
-            header = null;
-            inactive = null;
-            marker = null;
-            button.IsChecked = false;
         }
 
         void Clear()
         {
+            view.Reset();
             ClosePage();
-            if (tab != null) tab.Dispose();
-            tab = null;
             foreach (var pane in decorations.Values) pane.Dispose();
             decorations.Clear();
         }
 
-        void PlaceOverlay(ref Pane pane, FrameworkElement element, Rect bounds)
-        {
-            if (bounds.IsEmpty) {
-                if (pane != null) pane.Dispose();
-                pane = null;
-                return;
-            }
-            if (pane == null) pane = new Pane(client.Window, element, true);
-            pane.Place(bounds);
-        }
-
         void ShowLayout(Layout layout, Rect bounds)
         {
+            var content = layout.Content;
             if (bounds.Width < 420 || bounds.Height < 260) { Clear(); return; }
-            content = layout.Content;
-            if (page != null && (content.IsEmpty || title != layout.Title)) ClosePage();
-            title = layout.Title;
-            if (page == null && !content.IsEmpty && !layout.Sidebar.IsEmpty)
-                theme.Refresh(client.Window, bounds, layout);
-            if (layout.Tab.IsEmpty) {
-                if (tab != null) tab.Dispose();
-                tab = null;
+            if (content.IsEmpty) {
+                ClosePage();
             } else {
-                if (tab == null) tab = new Pane(client.Window, button);
-                tab.Place(layout.Tab);
-            }
-            if (page != null) {
+                if (page == null) {
+                    theme.Refresh(client.Window, bounds, content);
+                    page = new Pane(client.Window, settings.Page);
+                }
                 page.Place(content);
-                PlaceOverlay(ref header, headerBackground, layout.Heading);
-                inactiveLabel.Text = layout.Title;
-                PlaceOverlay(ref inactive, inactiveRow, layout.Selected);
-                PlaceOverlay(ref marker, guideline, layout.Subsections);
             }
+
             visible.Clear();
             var frame = new Frame {
                 Members = layout.Members, VoiceChannels = layout.Channels, Decorate = Decorate
             };
-            if (!content.IsEmpty) {
-                layout.Members.Clear();
-                layout.Channels.Clear();
-            }
             foreach (var mod in mods) {
                 if (!running.Contains(mod)) continue;
                 try { mod.Render(frame); }
@@ -410,10 +348,7 @@ namespace Firebird
                 foreach (var mod in mods) Restart(mod.Id);
             }
             var active = GetForegroundWindow();
-            if (page != null && active == window && focused) ClosePage();
-            focused = page != null && (active == page.Handle || (tab != null && active == tab.Handle));
-            if (window != active && (tab == null || active != tab.Handle) &&
-                (page == null || active != page.Handle)) return;
+            if (window != active && (page == null || active != page.Handle)) return;
             Box box;
             var origin = new System.Drawing.Point();
             if (!GetClientRect(window, out box) || !ClientToScreen(window, ref origin)) return;
@@ -421,12 +356,16 @@ namespace Firebird
             bool members = running.Count > 0;
             reading = true;
             try {
-                var layout = await Task.Run(() => Layout.Read(window, bounds, members));
-                if (!process.HasExited) ShowLayout(layout, bounds);
+                var layout = await Task.Run(() => Layout.Read(window, bounds, view, members));
+                if (process.HasExited) return;
+                timer.Interval = TimeSpan.FromMilliseconds(layout.InSettings ? 24 : 200);
+                ShowLayout(layout, bounds);
             } catch (ElementNotAvailableException) {
-                // Phoenix replaced the accessibility tree. Read the new one on the next frame.
+                view.Reset();
+                ClosePage();
             } catch (COMException) {
-                // The view is changing or closing.
+                view.Reset();
+                ClosePage();
             } finally { reading = false; }
         }
 

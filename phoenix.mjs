@@ -5,6 +5,7 @@ import { applyMods, enabledMods, restoreMods } from './framework.mjs';
 import { loadSettings, settingsCatalog } from './settings.mjs';
 import { buildMacOS } from './macos.mjs';
 import { buildWindows, previousBuild, windowsSource } from './windows.mjs';
+import { sidebar } from './windows/sidebar.mjs';
 
 export const version = '2.0.101686';
 const builds = {
@@ -106,10 +107,11 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
     if (!windows || !settings || source !== resolve(values.output) || !lstatSync(values.output).isDirectory())
       throw new Error('Choose the existing Firebird installation.');
     previousBuild(source);
-    restoreMods(binary, catalog);
+    restoreMods(binary, [sidebar, ...catalog]);
   }
-  const edits = applyMods(binary, build, settings ? catalog.filter(mod => mod.patches.length || !mod.runtime) :
-    enabledMods(catalog), { validateOnly: settings });
+  const patches = settings ? catalog.filter(mod => mod.patches.length || !mod.runtime) : enabledMods(catalog);
+  if (windows && settings) patches.unshift(sidebar);
+  const edits = applyMods(binary, build, patches, { validateOnly: settings });
   if (settings && !windows) loadSettings(binary);
   for (const edit of edits) console.log(edit.name, '0x' + edit.start.toString(16), edit.bytes.toString('hex'));
   if (values.output === undefined) return console.log('Check passed. No files written.');

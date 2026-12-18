@@ -33,7 +33,7 @@ Without `--output`, the patcher checks compatibility without writing files. Reus
 
 Run `node windows/compile.mjs` to build `Firebird.exe` on Windows. It uses the Windows .NET Framework compiler and WPF. Run the installer with Node.js 24 or newer available on PATH. Select **Install** to download the pinned package or **Browse** to select an extracted Phoenix folder. The installer verifies the download before extraction.
 
-Use **Launch Discord** or open `%LOCALAPPDATA%\Discord Firebird\Discord Firebird.exe`. In User Settings, choose **Firebird** below Notifications. The row follows the space above the Nitro section when you scroll. Firebird draws the row and settings pane in windows owned by Phoenix. Runtime changes apply immediately. For binary changes, quit Discord from the tray and reopen Discord Firebird.
+Use **Launch Discord** or open `%LOCALAPPDATA%\Discord Firebird\Discord Firebird.exe`. In User Settings, choose **Firebird** below Notifications. Phoenix draws the tab, flame icon and page title. Firebird hosts the mod controls in a WPF pane below the title. Runtime changes apply immediately. For binary changes, quit Discord from the tray and reopen Discord Firebird.
 
 **Repair / update** reuses the installed client and preferences. Use **Browse** first to replace its source. **Uninstall** removes the Firebird folder, including mod preferences. Quit Discord before either action.
 
@@ -135,6 +135,8 @@ Run `node phoenix.mjs --list` to list available mods. Separate multiple mod IDs 
 ## Phoenix updates
 
 On Windows, SilentType returns at the local typing function at file offset `0xd68dd30`. At `0xd27f26f`, it jumps to cleanup at `0xd27fa09` before Phoenix builds the typing request.
+
+On Windows, [sidebar.mjs](windows/sidebar.mjs) reuses the Party Mode slot in Phoenix 2.0.101686. It moves section 13 into General and selects the empty page renderer. Verify the section lists, title, glyph and renderer tables for each new build. Repair and the debug editor restore the sidebar edits before validating the original executable hash.
 
 On macOS, the sidebar hook runs at `0x2e92bc` after Phoenix builds its list of user settings. Verify the list layout, the string constructor at `0x7c15118` and the list grow function at `0x2dcc00` before moving to another build. Check the right pane at the default zoom and after resizing the window.
 
