@@ -18,7 +18,10 @@ const builds = {
   },
   windows: {
     executable: 'DiscordDevelopment.exe',
-    sha256: 'de728da4b4fc06283eb51c8912599f9d34c93b8b868fde854ebebac64f824507',
+    sha256: [
+      '2a85fb6950ae9d0ac107921b78d8fb174d666413b870371dc376441a9cb86509',
+      'de728da4b4fc06283eb51c8912599f9d34c93b8b868fde854ebebac64f824507',
+    ],
   },
 };
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
