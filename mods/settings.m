@@ -186,7 +186,7 @@ __attribute__((constructor)) static void startOxide(void) {
                 for (NSDictionary *mod in mods)
                     if ([mod[@"id"] isEqual:@"vcDoubleClick"] && [valueFor(mod, nil) boolValue])
                         installVoiceDoubleClick();
-                NSURL *url = [NSBundle.mainBundle URLForResource:@"Discord" withExtension:@"icns"];
+                NSURL *url = [NSBundle.mainBundle URLForResource:@"Oxide" withExtension:@"icns"];
                 NSImage *icon = [[NSImage alloc] initWithContentsOfURL:url];
                 if (icon) NSApp.applicationIconImage = icon;
             }];

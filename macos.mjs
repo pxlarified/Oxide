@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { installSettings } from './settings.mjs';
 
@@ -23,11 +23,8 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
       execFileSync('/usr/bin/plutil', ['-replace', key, '-string', appName, plist]);
     if (oxideVersion)
       execFileSync('/usr/bin/plutil', ['-replace', 'OxideVersion', '-string', oxideVersion, plist]);
-    const icon = join(app, 'Contents/Resources/Discord.icns');
-    const iconset = join(temp, 'Oxide.iconset');
-    execFileSync('/usr/bin/iconutil', ['-c', 'iconset', icon, '-o', iconset]);
-    execFileSync('/usr/bin/swift', [join(import.meta.dirname, 'icon.swift'), iconset]);
-    execFileSync('/usr/bin/iconutil', ['-c', 'icns', iconset, '-o', icon]);
+    copyFileSync(join(import.meta.dirname, 'Oxide.icns'), join(app, 'Contents/Resources/Oxide.icns'));
+    execFileSync('/usr/bin/plutil', ['-replace', 'CFBundleIconFile', '-string', 'Oxide.icns', plist]);
     execFileSync('/usr/bin/plutil', ['-remove', 'CFBundleIconName', plist]);
     if (settings) installSettings(app, catalog, oxideVersion);
     writeFileSync(join(app, executable), binary);
