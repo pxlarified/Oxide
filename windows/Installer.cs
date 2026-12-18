@@ -11,7 +11,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media.Imaging;
-using Forms = System.Windows.Forms;
 
 static class Installer
 {
@@ -143,13 +142,13 @@ static class Installer
         Find<TextBlock>("Destination").Text = "Oxide keeps a separate copy in " + target;
         Find<TextBlock>("Status").Text = "Quit Discord before installing or updating. Requires Node.js 24.";
         Find<Button>("Browse").Click += delegate {
-            using (var dialog = new Forms.FolderBrowserDialog {
-                Description = "Select the folder containing DiscordDevelopment.exe", ShowNewFolderButton = false
-            }) {
-                if (dialog.ShowDialog() == Forms.DialogResult.OK) {
-                    source = dialog.SelectedPath;
-                    Refresh();
-                }
+            try {
+                string folder = FolderPicker.Show(window, "Select the folder containing DiscordDevelopment.exe");
+                if (folder == null) return;
+                source = folder;
+                Refresh();
+            } catch (Exception e) {
+                Find<TextBlock>("Status").Text = e.Message;
             }
         };
         Find<Button>("Install").Click += delegate { Change(UseExisting ? "update" : "install"); };
