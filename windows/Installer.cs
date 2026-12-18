@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
@@ -123,9 +124,14 @@ static class Installer
         }
     }
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
+
     [STAThread]
     static void Main()
     {
+        // Keep the installer's taskbar button separate from the client it launches.
+        SetCurrentProcessExplicitAppUserModelID("Oxide.Installer");
         var application = new Application();
         using (var stream = package.GetManifestResourceStream("windows/Installer.xaml"))
             window = (Window)XamlReader.Load(stream);
