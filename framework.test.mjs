@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { applyMods, enabledMods, modPreferences } from './framework.mjs';
-import { oxideVersion, targetPlatform, version } from './phoenix.mjs';
+import { applyMods, enabledMods, matchesPatches, modPreferences } from './framework.mjs';
+import { oxideVersion, targetPlatform } from './phoenix.mjs';
 import { installerState } from './install.mjs';
 import { assemblyVersion } from './windows/compile.mjs';
 import silentType from './mods/silent-type.json' with { type: 'json' };
@@ -142,19 +142,32 @@ test('Oxide version converts to a four-part Windows assembly version', () => {
   assert.throws(() => assemblyVersion('invalid'), /Invalid Oxide version/);
 });
 
-test('installers reject unrelated folders and only reuse a compatible Windows copy', t => {
+test('a changed patch site skips the entire mod but keeps compatible and runtime mods', () => {
+  const binary = Buffer.from('001122', 'hex');
+  const first = { offset: 0, before: '00', after: 'ff' };
+  const available = [
+    { name: 'Moved', patches: [first, { offset: 2, before: '33', after: '44' }] },
+    { name: 'Compatible', patches: [first] },
+    { name: 'Runtime', patches: [], runtime: true },
+  ].filter(mod => matchesPatches(binary, mod));
+  assert.deepEqual(available.map(mod => mod.name), ['Compatible', 'Runtime']);
+  assert.equal(binary.toString('hex'), '001122');
+});
+
+test('installers reject unrelated folders and reuse Windows copies across Phoenix versions', t => {
   const output = mkdtempSync(join(tmpdir(), 'oxide-test-'));
   t.after(() => rmSync(output, { recursive: true, force: true }));
   for (const platform of ['windows', 'macos'])
     assert.throws(() => installerState(platform, output), /Only existing Discord/);
 
-  const build = { name: 'Discord Oxide', executable: 'DiscordDevelopment.exe', phoenix: version };
+  const build = { name: 'Discord Oxide', executable: 'DiscordDevelopment.exe', phoenix: '2.0.101686' };
   mkdirSync(join(output, '.oxide'));
   writeFileSync(join(output, build.executable), '');
   const file = join(output, '.oxide/build.json');
   writeFileSync(file, JSON.stringify(build));
   assert.equal(installerState('windows', output).reuse, true);
   assert.equal(installerState('windows', output, 'local').sourcePath, 'local');
-  writeFileSync(file, JSON.stringify({ ...build, phoenix: '1.0.0' }));
-  assert.equal(installerState('windows', output).reuse, false);
+  assert.equal(installerState('windows', output, 'local').reuse, false);
+  writeFileSync(file, JSON.stringify({ ...build, phoenix: '2.0.101991' }));
+  assert.equal(installerState('windows', output).reuse, true);
 });

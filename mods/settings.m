@@ -167,10 +167,10 @@ __attribute__((constructor)) static void startOxide(void) {
             NSDictionary *previous = [preferences persistentDomainForName:@"app.firebird.mods"];
             if (previous.count) [preferences setPersistentDomain:previous forName:domain];
         }
-        NSData *catalog = [[NSData alloc] initWithBase64EncodedString:@OXIDE_CATALOG options:0];
-        mods = [NSJSONSerialization JSONObjectWithData:catalog options:0 error:NULL];
+        mods = [NSBundle.mainBundle objectForInfoDictionaryKey:@"OxideMods"];
         manager = [OxideSettings new];
-        if (!installSidebar()) NSLog(@"Oxide could not install the Phoenix settings sidebar.");
+        if ([[NSBundle.mainBundle objectForInfoDictionaryKey:@"OxideSidebar"] boolValue] && !installSidebar())
+            NSLog(@"Oxide could not install the Phoenix settings sidebar.");
         for (NSDictionary *mod in mods) {
             if (![valueFor(mod, nil) boolValue]) continue;
             for (NSDictionary *patch in mod[@"patches"]) {

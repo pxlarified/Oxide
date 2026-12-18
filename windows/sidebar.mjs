@@ -1,7 +1,6 @@
 // Phoenix Development 2.0.101686 x64. Reuse the retired Party Mode section
 // (13) so Phoenix owns navigation, selection, scrolling and the page title.
-// All offsets are file offsets. applyMods checks the full source hash and
-// each original value before writing anything.
+// Only use the section if all original values match at these file offsets.
 export const sidebar = {
   name: 'Oxide settings',
   patches: [
@@ -27,3 +26,8 @@ export const sidebar = {
     { offset: 0x9492af3, before: '02d0ae9088cc5954', after: '0000000000000000' },
   ],
 };
+
+// Older settings builds always installed the sidebar.
+export function withSidebar(build, mods) {
+  return build.sidebar === false ? mods : [sidebar, ...mods];
+}

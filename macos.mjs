@@ -5,6 +5,17 @@ import { compileSettings } from './settings.mjs';
 
 const appName = 'Discord Oxide';
 
+// Preflight both hooks and the two helpers used by mods/sidebar.h together.
+export const macSidebar = {
+  name: 'Oxide settings',
+  patches: [
+    { offset: 0x2dcc00, before: 'fd7bbfa9fd030091' },
+    { offset: 0x7c15118, before: '51a1b214' },
+    { offset: 0x2e7574, before: '1c1c0012f33f55399f03136be2179f1a' },
+    { offset: 0x2e92bc, before: 'e8a306910009c03de0db813de8ef40f9' },
+  ],
+};
+
 export function previousMacBuild(output) {
   const plist = join(output, 'Contents/Info.plist');
   if (lstatSync(output).isDirectory() && lstatSync(plist, { throwIfNoEntry: false })?.isFile()) {
@@ -17,7 +28,7 @@ export function previousMacBuild(output) {
   throw new Error('Only existing Discord Oxide or Firebird builds can be replaced.');
 }
 
-export function buildMacOS({ source, output, existing, executable, binary, edits, catalog, settings, bundled, oxideVersion }) {
+export function buildMacOS({ source, output, existing, executable, binary, edits, catalog, sidebar, settings, bundled, oxideVersion }) {
   if (process.platform !== 'darwin')
     throw new Error('Building a macOS app requires macOS and the Xcode Command Line Tools.');
   if (existing) previousMacBuild(output);
@@ -34,15 +45,18 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
     execFileSync('/usr/bin/plutil', ['-replace', 'CFBundleIconFile', '-string', 'Discord.icns', plist]);
     execFileSync('/usr/bin/plutil', ['-remove', 'CFBundleIconName', plist]);
     if (settings) {
+      // The bundled library is compiled before we know which Phoenix build the user selected.
+      execFileSync('/usr/bin/plutil', ['-replace', 'OxideMods', '-json', JSON.stringify(catalog), plist]);
+      execFileSync('/usr/bin/plutil', ['-replace', 'OxideSidebar', '-bool', String(sidebar), plist]);
       const dir = join(app, 'Contents/Frameworks');
       mkdirSync(dir, { recursive: true });
       const library = join(dir, 'Oxide.dylib');
       if (bundled) copyFileSync(join(import.meta.dirname, '../Frameworks/Oxide.dylib'), library);
-      else compileSettings(library, catalog, oxideVersion);
+      else compileSettings(library, oxideVersion);
     }
     writeFileSync(join(app, executable), binary);
-    execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', app], { stdio: 'inherit' });
-    execFileSync('/usr/bin/codesign', ['--verify', '--strict', '--deep', app], { stdio: 'inherit' });
+    execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', app]);
+    execFileSync('/usr/bin/codesign', ['--verify', '--strict', '--deep', app]);
     const signed = readFileSync(join(app, executable));
     for (const { start, end } of edits)
       if (!signed.subarray(start, end).equals(binary.subarray(start, end))) throw new Error('Patch changed during signing');

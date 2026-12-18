@@ -9,13 +9,15 @@
 
 <p align="center">
   <a href="project.properties"><img alt="Oxide version" src="https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpxlarified%2FOxide%2Fmain%2Fproject.properties&amp;search=version%3D(.%2B)&amp;replace=%241&amp;label=Oxide&amp;color=3D7864&amp;style=flat-square"></a>
-  <img alt="Discord Phoenix 2.0.101686" src="https://img.shields.io/badge/Discord_Phoenix-2.0.101686-5865F2?style=flat-square">
+  <img alt="Discord Phoenix Development" src="https://img.shields.io/badge/Discord_Phoenix-Development-5865F2?style=flat-square">
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square">
 </p>
 
 ## Getting started
 
-The installer has the green Oxide icon. It patches a separate copy of Discord Phoenix Development 2.0.101686. The installed app uses the standard Discord icon.
+The installer has the green Oxide icon. It accepts any version of Discord Phoenix Development and patches a separate copy. The installed app uses the standard Discord icon.
+
+Discord updates can move the code a mod changes. Oxide lists any mods it skips during installation. Runtime mods can still run if the settings tab is unavailable. On Windows, quit Oxide and open `Oxide Settings.cmd` in the installation folder to manage them.
 
 Quit Discord before you start. On Windows, right-click the tray icon and choose **Quit Discord**. Download and open the installer for your platform.
 
@@ -31,20 +33,18 @@ Both installers include Node.js and the mod runtime. macOS may block the locally
 If your Discord account has Phoenix access through Nitro, use the built-in download.
 
 1. Under **Phoenix source**, leave **Download from Discord** selected. If you picked a local source, click **Reset**.
-2. Click **Install**. Oxide downloads Phoenix, verifies the package and applies the mods.
+2. Click **Install**. Oxide downloads the latest Phoenix build, verifies the package and applies compatible mods.
 3. Click **Launch Discord** and sign in with the account that has Phoenix access.
 
 ### Install from a local build
 
-If you use a local [DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher) build, start with its desktop output for Phoenix 2.0.101686.
+If you use a local [DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher) build, start with its desktop output for your platform.
 
 1. Extract the build if it's zipped. Keep the files together in a folder outside the Oxide installation.
 2. Under **Phoenix source**, click **Browse**.
    - On Windows, select the folder containing both `DiscordDevelopment.exe` and `discord-packaging.json`.
    - On macOS, select `Discord Development.app` inside the output folder.
 3. Check that **Local installation** shows the correct path. Click **Install**, then **Launch Discord**.
-
-Oxide checks the executable against supported builds. A different Phoenix version or patch configuration can fail this check.
 
 ### Open Discord Oxide
 
@@ -54,7 +54,7 @@ To launch Oxide later, open `%LOCALAPPDATA%\Discord Oxide\Discord Oxide.exe` on 
 
 ### Updating or removing Oxide
 
-Quit Discord and run the latest installer. Windows reuses a compatible Oxide installation. On macOS, use **Browse** again for a local build or leave **Download from Discord** selected for a fresh download. Select **Update to v…** or **Repair / update** to keep your mod preferences.
+Quit Discord and run the latest installer. Windows reuses the installed Phoenix build unless you select a new source with **Browse**. On macOS, use **Browse** again for a local build or leave **Download from Discord** selected for a fresh download. Select **Update to v…** or **Repair / update** to keep your mod preferences.
 
 **Uninstall** asks for confirmation before removing the Oxide copy. Windows removes the preferences stored inside the installation. macOS keeps your preferences in `app.oxide.mods`.
 
@@ -82,7 +82,7 @@ Install Node.js 24 and run the commands from the repository root. Oxide selects 
 
 Without `--output`, the patcher checks compatibility without writing files. Reuse an output path to replace a previous Oxide or Firebird build after verification. Choose a separate folder outside the source. The patcher rejects symbolic links and unrelated output folders.
 
-The patcher builds Discord Oxide as a separate copy of Discord Development. It checks the original executable against the SHA-256 hashes in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
+The installer verifies the package size and SHA-256 against Discord's latest Phoenix manifest. For both downloaded and local builds, Oxide checks the channel, architecture and expected bytes for each mod. Windows records the original executable's SHA-256 to verify later repairs and settings changes.
 
 #### Building the installers
 
@@ -99,7 +99,7 @@ On Windows, Phoenix draws the tab and page title. Oxide hosts the mod controls i
 
 #### Windows command line
 
-Use the folder containing `DiscordDevelopment.exe` and `discord-packaging.json` from [Discord's Phoenix Development 2.0.101686 package](https://development.dl2.discordapp.net/distro/phoenix/development/win/x64/2.0.101686/full.distro). To extract a downloaded `full.distro` in an empty folder, run these commands there.
+Use the folder containing `DiscordDevelopment.exe` and `discord-packaging.json`. To get the latest package, download `full.url` from [Discord's Windows x64 manifest](https://updates.discord.com/distributions/phoenix/manifests/latest?platform=win&arch=x64&channel=development). To extract a downloaded `full.distro` in an empty folder, run these commands there.
 
 ```powershell
 node -e "require('fs').createReadStream('full.distro').pipe(require('zlib').createBrotliDecompress()).pipe(require('fs').createWriteStream('phoenix.tar'))"
@@ -113,11 +113,11 @@ node phoenix.mjs --source "C:\Phoenix\files"
 node phoenix.mjs --platform windows --source "C:\Phoenix\files" --output "$env:LOCALAPPDATA\Discord Oxide"
 ```
 
-You can omit `--source` for installations under `%LOCALAPPDATA%\DiscordPhoenix` or `%LOCALAPPDATA%\DiscordDevelopment`, including their `app-2.0.101686` subfolders. The edits invalidate the copy's original Windows signature. When cross-building on another platform, run `Build Oxide.cmd` once on Windows to compile the runtime. Opening the underlying `DiscordDevelopment.exe` directly skips runtime mods.
+You can omit `--source` for installations under `%LOCALAPPDATA%\DiscordPhoenix` or `%LOCALAPPDATA%\DiscordDevelopment`. Oxide checks versioned `app-*` subfolders newest first. The edits invalidate the copy's original Windows signature. When cross-building on another platform, run `Build Oxide.cmd` once on Windows to compile the runtime. Opening the underlying `DiscordDevelopment.exe` directly skips runtime mods.
 
 #### macOS arm64
 
-Put Discord Development 2.0.101686 in `/Applications`. Run these commands to check compatibility and build the app.
+Put Discord Development in `/Applications`. Run these commands to check compatibility and build the app.
 
 ```sh
 node phoenix.mjs
@@ -136,7 +136,7 @@ Run `node phoenix.mjs --list` to see mod IDs and display names. Pass IDs on the 
 
 For debugging on Windows, quit Oxide and open `Oxide Settings.cmd` in the output folder. Enter an option number to change it, then enter `S` to save or `Q` to cancel. Saving verifies the executable and writes the selected edits to the copy.
 
-Use `--no-settings` to apply fixed patches on disk. Without mod IDs, this applies SilentType and StreamQuality. This mode omits runtime mods and the settings UI. Open `DiscordDevelopment.exe` directly on Windows.
+Use `--no-settings` to apply fixed patches on disk. This mode requires every selected patch to match. Without mod IDs, this applies SilentType and StreamQuality. This mode omits runtime mods and the settings UI. Open `DiscordDevelopment.exe` directly on Windows.
 
 ### Publishing a release
 
@@ -196,12 +196,12 @@ Both `default` and `when` must match a choice. Oxide stores the selected string 
 
 ### Phoenix updates
 
-On Windows, SilentType returns at the local typing function at file offset `0xd68dd30`. At `0xd27f26f`, it jumps to cleanup at `0xd27fa09` before Phoenix builds the typing request.
+The offsets below describe Phoenix 2.0.101686. On Windows, SilentType returns at the local typing function at file offset `0xd68dd30`. At `0xd27f26f`, it jumps to cleanup at `0xd27fa09` before Phoenix builds the typing request.
 
 On Windows, [sidebar.mjs](windows/sidebar.mjs) reuses the Party Mode slot in Phoenix 2.0.101686. It moves section 13 into General and selects the empty page renderer. Verify the section lists, title, glyph and renderer tables for each new build. Repair and the debug editor restore the sidebar edits before validating the original executable hash.
 
 On macOS, the sidebar hook runs at `0x2e92bc` after Phoenix builds its list of user settings. Verify the list layout, the string constructor at `0x7c15118` and the list grow function at `0x2dcc00` before moving to another build. Check the right pane at the default zoom and after resizing the window.
 
-On this build, SilentType returns at the start of the local typing function at `0xb9f9ae8`. At `0xb767264`, it jumps to cleanup at `0xb767614` before Phoenix builds the typing request. Check both code paths on each new build before updating the offsets, expected bytes, tests and executable hash.
+On this build, SilentType returns at the start of the local typing function at `0xb9f9ae8`. At `0xb767264`, it jumps to cleanup at `0xb767614` before Phoenix builds the typing request. Check both code paths on each new build before updating the offsets, expected bytes and tests.
 
 StreamQuality returns true at the stream quality requirement check and the HD stream permission check. On Windows these are at `0xc7f5d30` and `0xbc68f30`. On macOS they are at `0xde10c00` and `0xdabf980`.

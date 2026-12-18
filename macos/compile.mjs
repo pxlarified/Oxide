@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { installerFiles, nodeLicense } from '../package.mjs';
-import { compileSettings, modCatalog } from '../settings.mjs';
+import { compileSettings } from '../settings.mjs';
 import { oxideVersion } from '../version.mjs';
 
 const root = dirname(import.meta.dirname);
@@ -30,7 +30,7 @@ try {
   }
   copyFileSync(process.execPath, join(bin, 'node'));
   copyFileSync(nodeLicense(), join(resources, 'NODE-LICENSE'));
-  compileSettings(join(frameworks, 'Oxide.dylib'), modCatalog('macos'), oxideVersion);
+  compileSettings(join(frameworks, 'Oxide.dylib'), oxideVersion);
   run('swiftc', '-O', 'macos/swap.swift', '-o', join(bin, 'swap'));
   run('swiftc', '-O', '-parse-as-library', 'macos/Installer.swift', '-o', join(bin, 'Installer'));
   copyFileSync(join(root, 'Oxide.icns'), join(resources, 'Oxide.icns'));

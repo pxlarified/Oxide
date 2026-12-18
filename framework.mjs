@@ -11,10 +11,18 @@ export function restoreMods(binary, catalog) {
   }
 }
 
+export function matchesPatches(binary, mod) {
+  return mod.patches.every(({ offset, before }) =>
+    binary.subarray(offset, offset + before.length / 2).equals(Buffer.from(before, 'hex')));
+}
+
 export function applyMods(binary, build, mods, { validateOnly = false } = {}) {
-  const hashes = Array.isArray(build.sha256) ? build.sha256 : [build.sha256];
-  if (!hashes.includes(hash('sha256', binary)))
-    throw new Error('Unsupported executable. Check the Phoenix build and architecture.');
+  if (build) {
+    // Older installations stored a list of accepted source hashes.
+    const hashes = Array.isArray(build.sha256) ? build.sha256 : [build.sha256];
+    if (!hashes.includes(hash('sha256', binary)))
+      throw new Error('The installed Phoenix executable changed. Select a fresh Phoenix source.');
+  }
 
   const edits = [];
   for (const { name, patches } of mods) {

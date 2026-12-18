@@ -1,32 +1,35 @@
+import { hash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
-import { applyMods, enabledMods, restoreMods } from './framework.mjs';
+import { applyMods, enabledMods, matchesPatches, restoreMods } from './framework.mjs';
 import { loadSettings, modCatalog } from './settings.mjs';
-import { buildMacOS } from './macos.mjs';
-import { buildWindows, previousBuild, windowsSource } from './windows.mjs';
-import { sidebar } from './windows/sidebar.mjs';
+import { buildMacOS, macSidebar } from './macos.mjs';
+import { buildWindows, previousBuild, windowsSource, windowsVersion } from './windows.mjs';
+import { sidebar, withSidebar } from './windows/sidebar.mjs';
 import { oxideVersion } from './version.mjs';
 
 export { oxideVersion };
-export const version = '2.0.101686';
-const builds = {
-  macos: {
-    executable: 'Contents/MacOS/Discord Development',
-    sha256: [
-      'ab00b5db066b0af57a766cf689f0a06351dc452b9037e79d09359907485a87c2',
-      'f2abddcc7d8c78d776b71b94723d555ad1a57af52d777c3046bbfad55ac257ab',
-    ],
-  },
-  windows: {
-    executable: 'DiscordDevelopment.exe',
-    sha256: [
-      '2a85fb6950ae9d0ac107921b78d8fb174d666413b870371dc376441a9cb86509',
-      'de728da4b4fc06283eb51c8912599f9d34c93b8b868fde854ebebac64f824507',
-    ],
-  },
-};
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
+
+function readSource(source, windows) {
+  const executable = windows ? 'DiscordDevelopment.exe' : 'Contents/MacOS/Discord Development';
+  const binary = readFileSync(join(source, executable));
+  if (windows) {
+    const info = readJson(join(source, 'discord-packaging.json'));
+    const pe = binary.length >= 64 && binary.readUInt16LE() === 0x5a4d ? binary.readUInt32LE(60) : 0;
+    if (info.channel !== 'development' || info.platform !== 'win' || info.runtime_executable !== executable ||
+        !pe || pe + 26 > binary.length || binary.readUInt32LE(pe) !== 0x4550 ||
+        binary.readUInt16LE(pe + 4) !== 0x8664 || binary.readUInt16LE(pe + 24) !== 0x20b)
+      throw new Error('Expected Phoenix Development for Windows x64');
+    return { executable, binary, phoenixVersion: windowsVersion(binary) };
+  }
+  const info = readJson(join(source, 'Contents/Resources/build_info.json'));
+  if (info.releaseChannel !== 'development' || binary.length < 32 ||
+      binary.readUInt32LE() !== 0xfeedfacf || binary.readUInt32LE(4) !== 0x100000c || binary.readUInt32LE(12) !== 2)
+    throw new Error('Expected Phoenix Development for macOS arm64');
+  return { executable, binary, phoenixVersion: info.version };
+}
 
 export function targetPlatform(value = process.platform) {
   switch (value.toLowerCase()) {
@@ -66,15 +69,14 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
     allowPositionals: true,
   });
   if (values.version) {
-    console.log('Oxide', oxideVersion, `(Phoenix ${version})`);
+    console.log('Oxide', oxideVersion);
     return;
   }
   const platform = targetPlatform(values.platform);
-  const build = builds[platform];
   const settings = !values['no-settings'];
   const catalog = modCatalog(platform, positionals, settings);
   if (values.list) {
-    console.log('Oxide', oxideVersion, 'Phoenix Development', version, platform);
+    console.log('Oxide', oxideVersion, 'Phoenix Development', platform);
     console.log('Settings is included by default. Use --no-settings for fixed patches.');
     for (const mod of catalog) console.log(mod.id, mod.name, mod.description);
     return;
@@ -89,34 +91,40 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
       throw new Error(`${id} requires the Oxide runtime. Remove --no-settings.`);
   }
   const windows = platform === 'windows';
-  const source = realpathSync(values.source ?? (windows ? windowsSource(version) : '/Applications/Discord Development.app'));
-  if (windows) {
-    const info = readJson(join(source, 'discord-packaging.json'));
-    if (info.channel !== 'development' || info.platform !== 'win' || info.runtime_executable !== build.executable)
-      throw new Error(`Expected Phoenix Development ${version} for Windows x64`);
-  } else {
-    const info = readJson(join(source, 'Contents/Resources/build_info.json'));
-    if (info.version !== version || info.releaseChannel !== 'development')
-      throw new Error(`Expected Phoenix Development ${version} for macOS arm64`);
-  }
-
-  const binary = readFileSync(join(source, build.executable));
+  const source = realpathSync(values.source ?? (windows ? windowsSource() : '/Applications/Discord Development.app'));
+  const build = readSource(source, windows);
+  const { binary, phoenixVersion } = build;
+  if (phoenixVersion) console.log('Phoenix Development', phoenixVersion);
+  let previous = null;
   if (update) {
     if (!windows || !settings || source !== resolve(values.output) || !lstatSync(values.output).isDirectory())
       throw new Error('Choose the existing Oxide installation.');
-    previousBuild(source);
-    restoreMods(binary, [sidebar, ...catalog]);
+    previous = previousBuild(source);
+    restoreMods(binary, withSidebar(previous, previous.catalog ?? catalog));
   }
-  const patches = settings ? catalog.filter(mod => mod.patches.length || !mod.runtime) : enabledMods(catalog);
-  if (windows && settings) patches.unshift(sidebar);
-  const edits = applyMods(binary, build, patches, { validateOnly: settings });
+  const skipped = [];
+  function compatible(mod) {
+    if (matchesPatches(binary, mod)) return true;
+    skipped.push(mod.name);
+    return false;
+  }
+  const available = settings ? catalog.filter(compatible) : catalog;
+  const patches = settings ? available.filter(mod => mod.patches.length || !mod.runtime) : enabledMods(catalog);
+  build.sidebar = settings && compatible(windows ? sidebar : macSidebar);
+  if (windows && build.sidebar) patches.unshift(sidebar);
+  if (windows && values.output !== undefined) build.sha256 = hash('sha256', binary);
+  const edits = applyMods(binary, previous, patches, { validateOnly: settings });
   if (settings && !windows) loadSettings(binary);
   for (const edit of edits) console.log(edit.name, '0x' + edit.start.toString(16), edit.bytes.toString('hex'));
+  if (skipped.length) {
+    console.warn('Skipped incompatible mods: ' + skipped.join(', ') + '.');
+    if (windows && !build.sidebar) console.warn('Use Oxide Settings.cmd to manage mods.');
+  }
   if (values.output === undefined) return console.log('Check passed. No files written.');
 
   const destination = update ? { output: source, existing: true } : checkOutput(source, values.output, platform);
   const install = windows ? buildWindows : buildMacOS;
-  install({ source, ...destination, ...build, binary, edits, catalog, settings, bundled, oxideVersion, phoenixVersion: version });
+  install({ source, ...destination, ...build, edits, catalog: available, settings, bundled, oxideVersion });
 }
 
 if (import.meta.main) {

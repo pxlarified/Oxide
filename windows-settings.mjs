@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'no
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { applyMods, enabledMods, restoreMods } from './framework.mjs';
-import { sidebar } from './windows/sidebar.mjs';
+import { withSidebar } from './windows/sidebar.mjs';
 
 async function editPreferences({ catalog, preferences, version }) {
   const options = [];
@@ -38,8 +38,8 @@ function save(build, original) {
   const dir = import.meta.dirname;
   const file = join(dirname(dir), build.executable);
   const binary = readFileSync(file);
-  restoreMods(binary, [sidebar, ...build.catalog]);
-  applyMods(binary, build, [sidebar, ...enabledMods(build.catalog, build.preferences)]);
+  restoreMods(binary, withSidebar(build, build.catalog));
+  applyMods(binary, build, withSidebar(build, enabledMods(build.catalog, build.preferences)));
   delete build.pending;
 
   const temp = mkdtempSync(join(dir, 'save-'));

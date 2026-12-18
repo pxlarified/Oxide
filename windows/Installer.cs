@@ -77,7 +77,7 @@ static class Installer
             string error = process.StandardError.ReadToEnd();
             process.WaitForExit();
             if (process.ExitCode != 0) throw new Exception(error.Trim());
-            return output.Result;
+            return action == "status" ? output.Result : error.Trim();
         }
     }
 
@@ -98,15 +98,17 @@ static class Installer
             action == "install" ? state.progress : "Checking installation...";
         try {
             if (state == null) await Task.Run(() => Extract());
+            string notice = "";
             if (action != "status") {
-                await Task.Run(() => Run(action));
+                notice = await Task.Run(() => Run(action));
                 source = null;
             }
             string json = await Task.Run(() => Run("status"));
             state = new JavaScriptSerializer().Deserialize<State>(json);
             Refresh();
+            if (notice == "") notice = "Open User Settings to manage mods.";
             status.Text = action == "uninstall" ? "Oxide was removed." :
-                action == "install" ? "Oxide is ready. Open User Settings to manage mods." : state.status;
+                action == "install" ? "Oxide is ready. " + notice : state.status;
         } catch (Exception e) {
             status.Text = e.Message;
         } finally {

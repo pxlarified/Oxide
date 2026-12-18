@@ -1,23 +1,36 @@
 import {
   copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync,
-  readFileSync, renameSync, rmSync, writeFileSync,
+  readdirSync, readFileSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { applyMods, enabledMods, modPreferences } from './framework.mjs';
 import { compileRuntime } from './windows/compile.mjs';
-import { sidebar } from './windows/sidebar.mjs';
+import { withSidebar } from './windows/sidebar.mjs';
 
 const appName = 'Discord Oxide';
 
-export function windowsSource(version) {
+export function windowsSource() {
   if (process.env.LOCALAPPDATA) {
     for (const name of ['DiscordPhoenix', 'DiscordDevelopment']) {
       const root = join(process.env.LOCALAPPDATA, name);
-      for (const path of [join(root, 'app-' + version), root])
+      if (!existsSync(root)) continue;
+      const versions = readdirSync(root).filter(name => /^app-\d+(?:\.\d+)*$/.test(name))
+        .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+      for (const path of [...versions.map(name => join(root, name)), root])
         if (existsSync(join(path, 'DiscordDevelopment.exe'))) return path;
     }
   }
   throw new Error('Use --source to select the Windows Phoenix folder containing DiscordDevelopment.exe.');
+}
+
+export function windowsVersion(binary) {
+  // discord-packaging.json contains a schema version. Phoenix puts the
+  // release number in the executable's UTF-16 version resources.
+  const key = Buffer.from('ProductVersion\0', 'utf16le');
+  const offset = binary.lastIndexOf(key);
+  if (offset < 0) return;
+  const start = offset + key.length;
+  return binary.toString('utf16le', start, start + 128).match(/^\0?(\d+(?:\.\d+)+)\0/)?.[1];
 }
 
 function readBuild(output, folder, name) {
@@ -48,13 +61,14 @@ function legacyPreferences(output) {
   }
 }
 
-export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, settings, bundled, oxideVersion, phoenixVersion }) {
+export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, sidebar, settings, bundled, oxideVersion, phoenixVersion }) {
   const previous = existing && previousBuild(output);
-  const build = { name: appName, version: oxideVersion, phoenix: phoenixVersion, executable, sha256 };
+  const build = { name: appName, version: oxideVersion, phoenix: phoenixVersion, executable, sha256, sidebar };
   if (settings) {
     build.catalog = catalog;
-    build.preferences = modPreferences(catalog, existing ? previous.preferences : legacyPreferences(output));
-    applyMods(binary, build, [sidebar, ...enabledMods(catalog, build.preferences)]);
+    const saved = existing ? previous.preferences : legacyPreferences(output);
+    build.preferences = { ...saved, ...modPreferences(catalog, saved) };
+    applyMods(binary, build, withSidebar(build, enabledMods(catalog, build.preferences)));
   }
 
   const temp = mkdtempSync(join(dirname(output), '.phoenix-'));

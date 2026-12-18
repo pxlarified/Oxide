@@ -134,14 +134,19 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
         let selected = source
         Task {
             do {
-                let info = try await Task.detached {
-                    if action != "status" { _ = try run(action, source: selected) }
+                let (info, notice) = try await Task.detached {
+                    var notice = ""
+                    if action != "status" {
+                        let result = try run(action, source: selected)
+                        notice = String(decoding: result, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
                     let data = try run("status", source: action == "status" ? selected : nil)
-                    return try JSONDecoder().decode(State.self, from: data)
+                    return (try JSONDecoder().decode(State.self, from: data), notice)
                 }.value
                 if action != "status" { source = nil }
                 refresh(info)
-                status.stringValue = action == "install" ? "Oxide is ready. Open User Settings to manage mods." :
+                let guidance = notice.isEmpty ? "Open User Settings to manage mods." : notice
+                status.stringValue = action == "install" ? "Oxide is ready. " + guidance :
                     action == "uninstall" ? "Oxide was removed." : info.status
             } catch {
                 status.stringValue = error.localizedDescription
