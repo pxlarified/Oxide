@@ -185,7 +185,7 @@ __attribute__((constructor)) static void startOxide(void) {
             object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
                 for (NSDictionary *mod in mods)
                     if ([mod[@"id"] isEqual:@"vcDoubleClick"] && [valueFor(mod, nil) boolValue])
-                        installVoiceDoubleClick();
+                        installVoiceDoubleClick(mod[@"voiceLabelPattern"]);
                 NSURL *url = [NSBundle.mainBundle URLForResource:@"Oxide" withExtension:@"icns"];
                 NSImage *icon = [[NSImage alloc] initWithContentsOfURL:url];
                 if (icon) NSApp.applicationIconImage = icon;

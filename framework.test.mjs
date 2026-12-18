@@ -1,4 +1,4 @@
-import { settingsCatalog } from './settings.mjs';
+import { modCatalog, settingsCatalog } from './settings.mjs';
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,19 @@ import { assemblyVersion } from './windows/compile.mjs';
 import silentType from './mods/silent-type.json' with { type: 'json' };
 import streamQuality from './mods/stream-quality.json' with { type: 'json' };
 import indicator from './mods/platform-indicator.json' with { type: 'json' };
+
+test('vcDoubleClick skips forum posts even when the title contains a voice label', () => {
+  for (const platform of ['windows', 'macos']) {
+    const mod = modCatalog(platform).find(mod => mod.id === 'vcDoubleClick');
+    const voice = new RegExp(mod.voiceLabelPattern);
+    assert.doesNotMatch('Message Logs (thread)', voice);
+    assert.doesNotMatch('unread, General (voice channel) (thread)', voice);
+    assert.doesNotMatch('Logs (forum channel)', voice);
+    assert.match('General (voice channel), 2 of 5 users', voice);
+    assert.match('Allgemein (Sprachkanal)', voice);
+    assert.match('会議（ステージチャンネル）、ユーザー数 2 人（上限 5 人）', voice);
+  }
+});
 
 test('runtime mods migrate preferences without creating binary patches', () => {
   const mod = { ...indicator, patches: indicator.patches.windows };

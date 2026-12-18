@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Automation;
@@ -24,6 +25,7 @@ namespace Oxide
         public string id { get; set; }
         public string name { get; set; }
         public string description { get; set; }
+        public string voiceLabelPattern { get; set; }
         public Dictionary<string, Option> settings { get; set; }
         public object[] patches { get; set; }
     }
@@ -40,6 +42,7 @@ namespace Oxide
         double scrollPosition, scrollTarget;
         string original;
         public readonly Border Page;
+        public readonly Regex VoiceLabel;
         public readonly Dictionary<string, object> Preferences;
         public event Action<string> Changed;
 
@@ -84,6 +87,7 @@ namespace Oxide
             };
             var cards = (StackPanel)Page.FindName("Cards");
             foreach (var mod in json.ConvertToType<Manifest[]>(build["catalog"])) {
+                if (mod.voiceLabelPattern != null) VoiceLabel = new Regex(mod.voiceLabelPattern);
                 var row = new Grid { Margin = new Thickness(0, 0, 0, 16) };
                 var details = new StackPanel();
                 var options = new StackPanel { IsEnabled = (bool)Preferences[mod.id] };

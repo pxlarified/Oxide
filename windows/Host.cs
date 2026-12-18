@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -154,7 +155,7 @@ namespace Oxide
             return rect;
         }
 
-        public static Layout Read(IntPtr window, Rect client, SettingsView settings, bool members)
+        public static Layout Read(IntPtr window, Rect client, SettingsView settings, bool members, Regex voiceLabel)
         {
             var layout = new Layout();
             var root = AutomationElement.FromHandle(window);
@@ -167,10 +168,12 @@ namespace Oxide
                 var bounds = Relative(item, client);
                 if (bounds.IsEmpty || info.IsOffscreen) continue;
                 if (info.AutomationId == "sidebar-channel") {
+                    var label = info.Name;
+                    if (voiceLabel == null || String.IsNullOrEmpty(label) || !voiceLabel.IsMatch(label)) continue;
                     var actions = item.FindAll(TreeScope.Descendants,
                         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
                     layout.Channels.Add(new Channel {
-                        Bounds = bounds, Label = info.Name,
+                        Bounds = bounds, Label = label,
                         Actions = actions.Cast<AutomationElement>().Select(a => Relative(a, client)).ToArray()
                     });
                 }
@@ -356,7 +359,7 @@ namespace Oxide
             bool members = running.Count > 0;
             reading = true;
             try {
-                var layout = await Task.Run(() => Layout.Read(window, bounds, view, members));
+                var layout = await Task.Run(() => Layout.Read(window, bounds, view, members, settings.VoiceLabel));
                 if (process.HasExited) return;
                 timer.Interval = TimeSpan.FromMilliseconds(layout.InSettings ? 24 : 200);
                 ShowLayout(layout, bounds);
