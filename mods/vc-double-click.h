@@ -1,0 +1,38 @@
+static NSString *voiceRowAt(NSEvent *event) {
+    NSPoint point = [event.window convertPointToScreen:event.locationInWindow];
+    id item = [event.window.contentView accessibilityHitTest:point];
+    for (int depth = 0; item && depth < 8; depth++) {
+        if (![item respondsToSelector:@selector(accessibilityRole)]) break;
+        NSString *role = [item accessibilityRole];
+        if ([role isEqual:NSAccessibilityLinkRole]) return nil;
+        if ([role isEqual:NSAccessibilityButtonRole]) {
+            if (![item respondsToSelector:@selector(accessibilityIdentifier)] ||
+                ![[item accessibilityIdentifier] isEqual:@"sidebar-channel"]) return nil;
+            NSRect frame = [item accessibilityFrame];
+            return [NSString stringWithFormat:@"%ld/%@/%@", (long)event.windowNumber,
+                    [item accessibilityLabel], NSStringFromRect(frame)];
+        }
+        if (![item respondsToSelector:@selector(accessibilityParent)]) break;
+        item = [item accessibilityParent];
+    }
+    return nil;
+}
+
+static void installVoiceDoubleClick(void) {
+    __block NSString *pending;
+    __block NSTimeInterval firstClick;
+    __block BOOL suppressUp = NO;
+    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp
+        handler:^NSEvent *(NSEvent *event) {
+            if (event.type == NSEventTypeLeftMouseUp) {
+                BOOL suppress = suppressUp;
+                suppressUp = NO;
+                return suppress ? nil : event;
+            }
+            NSString *row = voiceRowAt(event);
+            suppressUp = row && (![pending isEqual:row] || event.timestamp - firstClick > 0.5);
+            pending = suppressUp ? row : nil;
+            firstClick = event.timestamp;
+            return suppressUp ? nil : event;
+        }];
+}

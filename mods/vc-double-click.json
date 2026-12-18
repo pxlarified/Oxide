@@ -1,0 +1,5 @@
+{
+  "name": "vcDoubleClick",
+  "description": "Require two clicks within 500 ms to join a voice channel in the server sidebar.",
+  "patches": { "windows": [], "macos": [] }
+}

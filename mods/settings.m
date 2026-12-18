@@ -153,6 +153,7 @@ static void refreshSidebar(NSWindow *window) {
 @end
 
 #import "sidebar.h"
+#import "vc-double-click.h"
 
 __attribute__((constructor)) static void startFirebird(void) {
     @autoreleasepool {
@@ -173,6 +174,9 @@ __attribute__((constructor)) static void startFirebird(void) {
         // The Dock can reuse Discord Development's icon because the apps share a bundle ID.
         [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidFinishLaunchingNotification
             object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+                for (NSDictionary *mod in mods)
+                    if ([mod[@"id"] isEqual:@"vc-double-click"] && [valueFor(mod, nil) boolValue])
+                        installVoiceDoubleClick();
                 NSURL *url = [NSBundle.mainBundle URLForResource:@"Discord" withExtension:@"icns"];
                 NSImage *icon = [[NSImage alloc] initWithContentsOfURL:url];
                 if (icon) NSApp.applicationIconImage = icon;

@@ -17,6 +17,8 @@
 
 [StreamQuality](mods/stream-quality.json) unlocks stream quality options that normally require Nitro or a boosted server. The client also treats the account as allowed to stream in HD quality.
 
+[vcDoubleClick](mods/vc-double-click.json) requires two left clicks on the same voice channel in the server sidebar within 500 ms. This also applies to the current voice channel. Invites and keyboard shortcuts keep their usual behavior.
+
 The patcher builds Discord Firebird as a separate copy of Discord Development. It checks the original executable against the SHA-256 hashes in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
 
 ## Getting started
@@ -41,7 +43,9 @@ node phoenix.mjs --source "C:\Phoenix\files"
 node phoenix.mjs --platform windows --source "C:\Phoenix\files" --output "$env:LOCALAPPDATA\Discord Firebird"
 ```
 
-You can omit `--source` for installations under `%LOCALAPPDATA%\DiscordPhoenix` or `%LOCALAPPDATA%\DiscordDevelopment`, including their `app-2.0.101686` subfolders. Quit the original and launch `DiscordDevelopment.exe` in the output folder. Keep the helper files alongside it. The edits invalidate the copy's original Windows signature.
+You can omit `--source` for installations under `%LOCALAPPDATA%\DiscordPhoenix` or `%LOCALAPPDATA%\DiscordDevelopment`, including their `app-2.0.101686` subfolders. Quit the original and launch `Firebird.cmd` in the output folder. Keep the helper files alongside it. The edits invalidate the copy's original Windows signature.
+
+When vcDoubleClick is enabled, the launcher starts a Windows PowerShell helper that installs a low-level mouse hook until Firebird exits. It checks the process under the pointer before querying Firebird's accessibility tree. If the lookup takes longer than 100 ms, the click passes through. Opening `DiscordDevelopment.exe` directly bypasses vcDoubleClick.
 
 ### macOS arm64
 
@@ -58,7 +62,7 @@ Quit Discord Development or the previous SilentType copy before opening Discord 
 
 ## Managing mods
 
-Firebird includes Settings and every registered mod by default. SilentType and StreamQuality start enabled. To choose a different set of initially enabled mods, pass their IDs on the command line. Disabling a mod preserves its individual settings.
+Firebird includes Settings and enables all three mods by default. To choose a different set of initially enabled mods, pass their IDs on the command line. Disabling a mod preserves its individual settings.
 
 On Windows, quit Firebird and open `Firebird Settings.cmd` in the output folder. Enter an option number to change it, then enter `S` to save or `Q` to cancel. Saving verifies the executable and writes the selected edits to the copy. Rebuilding in the same folder preserves your choices.
 
@@ -66,13 +70,15 @@ On macOS, open User Settings and choose Mods under Firebird. [Firebird](mods/sid
 
 SilentType has separate switches for local dots and outgoing notifications. Other people can see you type if you turn off outgoing suppression, even if you hide your local dots.
 
-Use `--no-settings` to skip the manager and apply the selected mods with their default settings on disk. Without mod IDs, this applies SilentType and StreamQuality.
+Use `--no-settings` to skip the manager and apply the selected mods with their default settings on disk. Without mod IDs, this applies SilentType and StreamQuality. This mode omits vcDoubleClick and the Windows launcher. Open `DiscordDevelopment.exe` directly on Windows.
 
 ## Testing
 
 Run `node --test` in `discord/`. To check SilentType in Discord, open the member list and type in a channel without sending. Your avatar should keep its usual status badge. Ask another member to check that they see no typing indicator. Send the message and check that you can see their typing indicator when they reply.
 
 To check StreamQuality, open the Go Live modal in a voice channel. The HD upsell should be gone and the higher resolution and frame rate options should be selectable.
+
+To check vcDoubleClick, click a voice channel once and wait a second. You should remain disconnected. Double-click the same row to join. Text channels and the chat button beside a voice channel should still open with one click.
 
 ## Adding mods
 

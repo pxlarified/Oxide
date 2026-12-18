@@ -7,7 +7,7 @@ import { buildMacOS } from './macos.mjs';
 import { buildWindows, windowsSource } from './windows.mjs';
 
 const version = '2.0.101686';
-const mods = ['silent-type', 'stream-quality'];
+const mods = ['silent-type', 'stream-quality', 'vc-double-click'];
 const builds = {
   macos: {
     executable: 'Contents/MacOS/Discord Development',
@@ -79,7 +79,10 @@ function main() {
   const settings = !values['no-settings'];
   if (!settings && positionals.includes('settings'))
     throw new Error('Cannot combine settings with --no-settings.');
-  const selected = positionals.length ? positionals.filter(id => id !== 'settings') : ['silent-type', 'stream-quality'];
+  const selected = positionals.length ? positionals.filter(id => id !== 'settings') :
+    settings ? mods : ['silent-type', 'stream-quality'];
+  if (!settings && selected.includes('vc-double-click'))
+    throw new Error('vcDoubleClick requires the Firebird runtime. Remove --no-settings.');
   for (const id of selected) {
     if (!available.has(id)) throw new Error(`Unknown mod ${id}`);
   }
@@ -97,7 +100,8 @@ function main() {
 
   const binary = readFileSync(join(source, build.executable));
   const catalog = settingsCatalog(available, selected);
-  const edits = applyMods(binary, build, settings ? catalog : enabledMods(catalog), { validateOnly: settings });
+  const edits = applyMods(binary, build, settings ? catalog.filter(mod => mod.id !== 'vc-double-click') :
+    enabledMods(catalog), { validateOnly: settings });
   if (settings && !windows) loadSettings(binary);
   for (const edit of edits) console.log(edit.name, '0x' + edit.start.toString(16), edit.bytes.toString('hex'));
   if (values.output === undefined) return console.log('Check passed. No files written.');

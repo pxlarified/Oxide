@@ -54,6 +54,10 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
     mkdirSync(dir);
     writeFileSync(join(dir, 'build.json'), JSON.stringify(build));
     if (settings) {
+      copyFileSync(join(import.meta.dirname, 'mods', 'vc-double-click.cs'), join(dir, 'vc-double-click.cs'));
+      copyFileSync(join(import.meta.dirname, 'windows-launch.mjs'), join(dir, 'windows-launch.mjs'));
+      writeFileSync(join(app, 'Firebird.cmd'),
+        '@echo off\r\nnode "%~dp0.firebird\\windows-launch.mjs"\r\nif errorlevel 1 pause\r\n');
       for (const file of ['framework.mjs', 'windows-settings.mjs'])
         copyFileSync(join(import.meta.dirname, file), join(dir, file));
       writeFileSync(join(app, 'Firebird Settings.cmd'),
