@@ -67,26 +67,28 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
   if (platform === 'windows') mods.push('platform-indicator');
   const build = builds[platform];
   const available = new Map();
-  for (const id of mods) {
-    const mod = readJson(join(import.meta.dirname, 'mods', id + '.json'));
+  for (const file of mods) {
+    const mod = readJson(join(import.meta.dirname, 'mods', file + '.json'));
     const patches = mod.patches[platform];
-    if (!patches) throw new Error(`Missing ${platform} patches for ${id}`);
-    available.set(id, { ...mod, patches });
+    if (!patches) throw new Error(`Missing ${platform} patches for ${file}`);
+    available.set(file, { ...mod, patches });
   }
+  const settings = !values['no-settings'];
+  const selected = positionals.length ? positionals.filter(id => id !== 'settings') :
+    settings ? mods : ['silent-type', 'stream-quality'];
+  const catalog = settingsCatalog(available, selected);
   if (values.list) {
     console.log('Phoenix Development', version, platform);
     console.log('Settings is included by default. Use --no-settings for fixed patches.');
-    for (const [id, mod] of available) console.log(id, mod.description);
+    for (const mod of catalog) console.log(mod.id, mod.name, mod.description);
     return;
   }
-  const settings = !values['no-settings'];
   if (!settings && positionals.includes('settings'))
     throw new Error('Cannot combine settings with --no-settings.');
-  const selected = positionals.length ? positionals.filter(id => id !== 'settings') :
-    settings ? mods : ['silent-type', 'stream-quality'];
   for (const id of selected) {
-    if (!available.has(id)) throw new Error(`Unknown mod ${id}`);
-    if (!settings && available.get(id).runtime)
+    const mod = catalog.find(entry => entry.id === id || entry.file === id);
+    if (!mod) throw new Error(`Unknown mod ${id}`);
+    if (!settings && mod.runtime)
       throw new Error(`${id} requires the Firebird runtime. Remove --no-settings.`);
   }
   const windows = platform === 'windows';
@@ -102,7 +104,6 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
   }
 
   const binary = readFileSync(join(source, build.executable));
-  const catalog = settingsCatalog(available, selected);
   if (update) {
     if (!windows || !settings || source !== resolve(values.output) || !lstatSync(values.output).isDirectory())
       throw new Error('Choose the existing Firebird installation.');

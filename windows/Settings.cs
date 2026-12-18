@@ -7,6 +7,7 @@ using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 
@@ -34,6 +35,9 @@ namespace Firebird
         static readonly string file = Path.Combine(dir, "build.json");
         readonly Dictionary<string, object> build;
         readonly TextBlock notice;
+        readonly ScrollViewer viewport;
+        readonly Stopwatch scrollTime = new Stopwatch();
+        double scrollPosition, scrollTarget;
         string original;
         public readonly Border Page;
         public readonly Dictionary<string, object> Preferences;
@@ -60,24 +64,92 @@ namespace Firebird
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("windows/Settings.xaml"))
                 Page = (Border)XamlReader.Load(stream);
             notice = (TextBlock)Page.FindName("Notice");
+            viewport = (ScrollViewer)Page.FindName("Viewport");
+            viewport.PreviewMouseWheel += ScrollWheel;
+            viewport.PreviewMouseDown += delegate { StopScrolling(); };
+            viewport.PreviewKeyDown += delegate { StopScrolling(); };
+            viewport.Unloaded += delegate { StopScrolling(); };
+            viewport.ScrollChanged += (sender, e) => {
+                if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0) StopScrolling();
+            };
             var cards = (StackPanel)Page.FindName("Cards");
             foreach (var mod in json.ConvertToType<Manifest[]>(build["catalog"])) {
-                var rows = new StackPanel();
+                var row = new Grid { Margin = new Thickness(0, 0, 0, 16) };
+                var details = new StackPanel();
                 var options = new StackPanel { IsEnabled = (bool)Preferences[mod.id] };
-                var master = (CheckBox)Row(rows, mod, mod.id, mod.name, null);
+                var master = (CheckBox)Input(mod, mod.id, mod.name, null);
+                master.HorizontalAlignment = HorizontalAlignment.Right;
+                master.VerticalAlignment = VerticalAlignment.Top;
+                master.Margin = new Thickness(0, 8, 0, 0);
                 master.Checked += delegate { options.IsEnabled = master.IsChecked == true; };
                 master.Unchecked += delegate { options.IsEnabled = master.IsChecked == true; };
                 var description = new TextBlock {
                     Text = mod.description, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 64, 0)
                 };
                 description.SetResourceReference(TextBlock.ForegroundProperty, "Secondary");
-                rows.Children.Add(description);
-                foreach (var pair in mod.settings)
-                    Row(options, mod, mod.id + "." + pair.Key, pair.Value.label, pair.Value.choices);
-                rows.Children.Add(options);
-                rows.Margin = new Thickness(0, 0, 0, 34);
-                cards.Children.Add(rows);
+                details.Children.Add(description);
+                foreach (var pair in mod.settings) {
+                    var option = pair.Value;
+                    var input = Input(mod, mod.id + "." + pair.Key, option.label, option.choices);
+                    var line = new DockPanel { Margin = new Thickness(0, 24, 0, 0) };
+                    DockPanel.SetDock(input, Dock.Right);
+                    line.Children.Add(input);
+                    line.Children.Add(new TextBlock {
+                        Text = option.label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 0, 12, 0), FontWeight = FontWeights.SemiBold, FontSize = 16
+                    });
+                    options.Children.Add(line);
+                }
+                details.Children.Add(options);
+                var expander = new Expander { Header = mod.name, Content = details };
+                AutomationProperties.SetName(expander, mod.name);
+                row.Children.Add(expander);
+                row.Children.Add(master);
+                cards.Children.Add(row);
             }
+        }
+
+        void ScrollWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (viewport.ScrollableHeight <= 0) return;
+            e.Handled = true;
+            int lines = SystemParameters.WheelScrollLines;
+            // Phoenix moves 100 pixels per notch at Windows' default three lines.
+            double step = lines < 0 ? viewport.ViewportHeight : lines * (100.0 / 3);
+            double distance = -step * e.Delta / Mouse.MouseWheelDeltaForOneLine;
+            if (distance == 0) return;
+
+            // Accumulate wheel ticks without restarting the frame clock.
+            if (!scrollTime.IsRunning) {
+                scrollPosition = scrollTarget = viewport.VerticalOffset;
+                CompositionTarget.Rendering += ScrollFrame;
+                scrollTime.Restart();
+            } else if ((scrollTarget - scrollPosition) * distance < 0 &&
+                       Math.Abs(scrollTarget - scrollPosition) > Math.Abs(distance)) {
+                // Drop a backlog that would keep moving in the old direction.
+                scrollTarget = scrollPosition;
+            }
+            scrollTarget = Math.Max(0, Math.Min(viewport.ScrollableHeight, scrollTarget + distance));
+        }
+
+        void ScrollFrame(object sender, EventArgs e)
+        {
+            // Ease over successive frames, independent of the display refresh rate.
+            double remaining = Math.Exp(-scrollTime.Elapsed.TotalMilliseconds / 16);
+            scrollTime.Restart();
+            scrollPosition = scrollTarget + (scrollPosition - scrollTarget) * remaining;
+            if (Math.Abs(scrollTarget - scrollPosition) < 0.5) {
+                scrollPosition = scrollTarget;
+                StopScrolling();
+            }
+            viewport.ScrollToVerticalOffset(scrollPosition);
+        }
+
+        void StopScrolling()
+        {
+            if (!scrollTime.IsRunning) return;
+            CompositionTarget.Rendering -= ScrollFrame;
+            scrollTime.Reset();
         }
 
         public void ShowError(string error)
@@ -85,9 +157,8 @@ namespace Firebird
             notice.Text = error;
         }
 
-        Control Row(Panel parent, Manifest mod, string key, string label, string[] choices)
+        Control Input(Manifest mod, string key, string label, string[] choices)
         {
-            var row = new DockPanel { Margin = new Thickness(0, key == mod.id ? 0 : 34, 0, 0) };
             Control input;
             if (choices == null) {
                 var toggle = new CheckBox { IsChecked = (bool)Preferences[key] };
@@ -107,14 +178,6 @@ namespace Firebird
                 input = menu;
             }
             AutomationProperties.SetName(input, label);
-            DockPanel.SetDock(input, Dock.Right);
-            row.Children.Add(input);
-            row.Children.Add(new TextBlock {
-                Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 12, 0), FontWeight = FontWeights.SemiBold,
-                FontSize = 16
-            });
-            parent.Children.Add(row);
             return input;
         }
 

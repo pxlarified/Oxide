@@ -13,13 +13,13 @@
 
 ## Overview
 
-[SilentType](mods/silent-type.json) hides the animated dots on your avatar in the server member list and stops Phoenix from sending typing notifications. You can still see when other members type.
+[Silent type](mods/silent-type.json) hides the animated dots on your avatar in the server member list and stops Phoenix from sending typing notifications. You can still see when other members type.
 
-[StreamQuality](mods/stream-quality.json) unlocks stream quality options that normally require Nitro or a boosted server. The client also treats the account as allowed to stream in HD quality.
+[Stream quality](mods/stream-quality.json) unlocks stream quality options that normally require Nitro or a boosted server. The client also treats the account as allowed to stream in HD quality.
 
-[vcDoubleClick](mods/vc-double-click.json) requires two left clicks on the same voice channel in the server sidebar within 500 ms. This also applies to the current voice channel. Invites and keyboard shortcuts keep their usual behavior.
+[Voice channel double-click](mods/vc-double-click.json) requires two left clicks on the same voice channel in the server sidebar within 500 ms. This also applies to the current voice channel. Invites and keyboard shortcuts keep their usual behavior.
 
-[platformIndicator](mods/platform-indicator.json) adds a device icon to Windows member rows when Phoenix includes a device in the accessible presence label. You can switch off individual device types. A generic online status leaves the row blank. Phoenix 2.0.101686 includes explicit mobile and VR labels. Desktop and web icons require explicit labels too.
+[Platform indicator](mods/platform-indicator.json) adds a device icon to Windows member rows when Phoenix includes a device in the accessible presence label. You can switch off individual device types. A generic online status leaves the row blank. Phoenix 2.0.101686 includes explicit mobile and VR labels. Desktop and web icons require explicit labels too.
 
 The patcher builds Discord Firebird as a separate copy of Discord Development. It checks the original executable against the SHA-256 hashes in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
 
@@ -70,7 +70,9 @@ Quit Discord Development or the previous SilentType copy before opening Discord 
 
 ## Managing mods
 
-Firebird enables the available mods by default. To choose a different set of initially enabled mods, pass their IDs on the command line. Disabling a mod preserves its individual settings.
+Firebird enables the available mods by default. Run `node phoenix.mjs --list` to see their IDs and display names. Pass IDs on the command line to choose which mods start enabled. Older filename-based IDs still work.
+
+On Windows, click a mod name or chevron to show its description and options. You can also focus the name and press Space. The switch on the right enables or disables the mod independently of its expanded state. Disabling a mod preserves its options.
 
 For debugging on Windows, quit Firebird and open `Firebird Settings.cmd` in the output folder. Enter an option number to change it, then enter `S` to save or `Q` to cancel. Saving verifies the executable and writes the selected edits to the copy.
 
@@ -90,9 +92,11 @@ To check vcDoubleClick, click a voice channel once and wait a second. You should
 
 ## Adding mods
 
+Give each manifest a stable `id` for settings and command-line selection and a `name` for display. For example, `"id": "platformIndicator"` appears as `"name": "Platform indicator"`. Changing the name preserves saved preferences. A manifest without an ID uses its filename without the extension.
+
 ### Windows runtime mods
 
-Register the ID in the Windows mod list in [phoenix.mjs](phoenix.mjs). Add `mods/<id>.json` with `"runtime": true`, a name, description, settings and `"patches": { "windows": [] }`. Add a public class in `mods/<id>.cs` that extends [Firebird.Mod](windows/Mod.cs) and returns the same ID. Rebuild the installer to include the mod. See [platformIndicator](mods/platform-indicator.cs) for a complete example.
+Register the filename without the extension in the Windows mod list in [phoenix.mjs](phoenix.mjs). Add `mods/<file>.json` with the ID, name, description, settings, `"runtime": true` and `"patches": { "windows": [] }`. Add a public class in `mods/<file>.cs` that extends [Firebird.Mod](windows/Mod.cs) and returns the manifest ID. Rebuild the installer to include the mod. See [Platform indicator](mods/platform-indicator.cs) for a complete example.
 
 | API | Behavior |
 | --- | --- |

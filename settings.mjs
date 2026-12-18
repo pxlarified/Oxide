@@ -4,9 +4,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export function settingsCatalog(available, selected) {
-  return Array.from(available, ([id, mod]) => {
+  const ids = new Set();
+  return Array.from(available, ([file, mod]) => {
+    const id = mod.id ?? file;
+    if (typeof id !== 'string' || !/^[\w-]+$/.test(id) || !/^[\w-]+$/.test(file) ||
+        id === 'settings' || ids.has(id) || (id !== file && available.has(id)))
+      throw new Error(`Invalid or duplicate mod ID: ${id}`);
+    ids.add(id);
+    if (typeof mod.name !== 'string' || !mod.name.trim()) throw new Error(`Missing name for ${id}`);
     const settings = mod.settings ?? {};
-    if (!/^[\w-]+$/.test(id) || typeof settings !== 'object' || Array.isArray(settings) ||
+    if (typeof settings !== 'object' || Array.isArray(settings) ||
         (mod.runtime !== undefined && typeof mod.runtime !== 'boolean'))
       throw new Error(`Invalid settings for ${id}`);
     for (const [key, option] of Object.entries(settings)) {
@@ -26,7 +33,7 @@ export function settingsCatalog(available, selected) {
         throw new Error(`Invalid condition for ${id}.${setting}`);
       return { offset: Number(offset), before, after, setting, when };
     });
-    return { id, name: mod.name, description: mod.description, enabled: selected.includes(id),
+    return { id, file, name: mod.name, description: mod.description, enabled: selected.includes(id) || selected.includes(file),
       runtime: mod.runtime === true, settings, patches };
   });
 }

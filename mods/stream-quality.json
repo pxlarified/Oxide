@@ -1,5 +1,6 @@
 {
-  "name": "StreamQuality",
+  "id": "streamQuality",
+  "name": "Stream quality",
   "description": "Allow streaming in Nitro quality and unlock higher stream quality options.",
   "patches": {
     "macos": [

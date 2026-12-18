@@ -12,6 +12,10 @@ static id valueFor(NSDictionary *mod, NSString *key) {
     NSString *name = key ? [mod[@"id"] stringByAppendingFormat:@".%@", key] : mod[@"id"];
     NSDictionary *option = key ? mod[@"settings"][key] : nil;
     id saved = [preferences objectForKey:name];
+    if (!saved && mod[@"file"]) {
+        NSString *legacy = key ? [mod[@"file"] stringByAppendingFormat:@".%@", key] : mod[@"file"];
+        saved = [preferences objectForKey:legacy];
+    }
     if (option[@"choices"] ? [option[@"choices"] containsObject:saved] : [saved isKindOfClass:NSNumber.class])
         return saved;
     return key ? option[@"default"] : mod[@"enabled"];
@@ -175,7 +179,7 @@ __attribute__((constructor)) static void startFirebird(void) {
         [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidFinishLaunchingNotification
             object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
                 for (NSDictionary *mod in mods)
-                    if ([mod[@"id"] isEqual:@"vc-double-click"] && [valueFor(mod, nil) boolValue])
+                    if ([mod[@"id"] isEqual:@"vcDoubleClick"] && [valueFor(mod, nil) boolValue])
                         installVoiceDoubleClick();
                 NSURL *url = [NSBundle.mainBundle URLForResource:@"Discord" withExtension:@"icns"];
                 NSImage *icon = [[NSImage alloc] initWithContentsOfURL:url];

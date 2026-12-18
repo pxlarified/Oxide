@@ -6,7 +6,7 @@ namespace Firebird
 {
     public sealed class PlatformIndicator : Mod
     {
-        public override string Id { get { return "platform-indicator"; } }
+        public override string Id { get { return "platformIndicator"; } }
 
         // Match a whole presence field. A username or custom status can contain "mobile".
         static readonly Dictionary<string, string> platforms = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {

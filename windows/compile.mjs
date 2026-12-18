@@ -20,7 +20,7 @@ function compile(output, files, resources, icon) {
 }
 
 export function compileRuntime(app, dir, catalog) {
-  const files = [...runtime, ...catalog.filter(mod => mod.runtime).map(mod => 'mods/' + mod.id + '.cs')];
+  const files = [...runtime, ...catalog.filter(mod => mod.runtime).map(mod => 'mods/' + (mod.file ?? mod.id) + '.cs')];
   if (process.platform === 'win32') {
     compile(join(app, 'Discord Firebird.exe'), files.filter(file => file.endsWith('.cs')),
       views, join(app, 'app.ico'));

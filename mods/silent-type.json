@@ -1,5 +1,6 @@
 {
-  "name": "SilentType",
+  "id": "silentType",
+  "name": "Silent type",
   "description": "Hide your typing dots in the member list and suppress outgoing typing notifications.",
   "settings": {
     "local": { "label": "Hide my typing dots in the member list", "default": true },

@@ -16,7 +16,7 @@ namespace Firebird
         [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr window, ref Point point);
         [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
 
-        public override string Id { get { return "vc-double-click"; } }
+        public override string Id { get { return "vcDoubleClick"; } }
         MouseProc callback;
         IntPtr hook;
         IntPtr window;

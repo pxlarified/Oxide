@@ -1,5 +1,6 @@
 {
-  "name": "platformIndicator",
+  "id": "platformIndicator",
+  "name": "Platform indicator",
   "description": "Show the devices Discord lists for online members.",
   "runtime": true,
   "settings": {

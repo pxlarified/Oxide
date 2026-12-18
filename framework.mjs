@@ -44,11 +44,15 @@ export function applyMods(binary, build, mods, { validateOnly = false } = {}) {
 export function modPreferences(catalog, saved = {}) {
   const values = {};
   for (const mod of catalog) {
-    values[mod.id] = typeof saved[mod.id] === 'boolean' ? saved[mod.id] : mod.enabled;
+    // Older builds keyed preferences by the manifest filename.
+    const legacy = mod.file ?? mod.id;
+    const enabled = saved[mod.id] ?? saved[legacy];
+    values[mod.id] = typeof enabled === 'boolean' ? enabled : mod.enabled;
     for (const [key, option] of Object.entries(mod.settings)) {
       const name = mod.id + '.' + key;
-      const valid = option.choices ? option.choices.includes(saved[name]) : typeof saved[name] === 'boolean';
-      values[name] = valid ? saved[name] : option.default;
+      const value = saved[name] ?? saved[legacy + '.' + key];
+      const valid = option.choices ? option.choices.includes(value) : typeof value === 'boolean';
+      values[name] = valid ? value : option.default;
     }
   }
   return values;

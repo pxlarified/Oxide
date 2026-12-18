@@ -11,10 +11,17 @@ import indicator from './mods/platform-indicator.json' with { type: 'json' };
 test('runtime mods migrate preferences without creating binary patches', () => {
   const mod = { ...indicator, patches: indicator.patches.windows };
   const catalog = settingsCatalog(new Map([['platform-indicator', mod]]), ['platform-indicator']);
-  const saved = modPreferences(catalog, { 'platform-indicator.mobile': false });
-  assert.equal(saved['platform-indicator'], true);
-  assert.equal(saved['platform-indicator.mobile'], false);
-  assert.equal(saved['platform-indicator.vr'], true);
+  assert.equal(catalog[0].id, 'platformIndicator');
+  assert.equal(catalog[0].name, 'Platform indicator');
+  assert.equal(catalog[0].enabled, true);
+  const saved = modPreferences(catalog, { 'platform-indicator': false, 'platform-indicator.mobile': false });
+  assert.equal(saved.platformIndicator, false);
+  assert.equal(saved['platformIndicator.mobile'], false);
+  assert.equal(saved['platformIndicator.vr'], true);
+  const renamed = settingsCatalog(new Map([['platform-indicator', { ...mod, name: 'Devices' }]]), ['platformIndicator']);
+  assert.equal(renamed[0].enabled, true);
+  assert.deepEqual(modPreferences(renamed, saved), saved);
+  assert.deepEqual(enabledMods(catalog, modPreferences(catalog)), []);
   assert.deepEqual(enabledMods(catalog, saved), []);
   mod.runtime = false;
   assert.throws(() => settingsCatalog(new Map([['platform-indicator', mod]]), []), /Invalid setting/);
@@ -62,7 +69,7 @@ test('Windows SilentType jumps to the original cleanup and respects saved switch
   const target = offset + original.length + original.readInt32LE(2);
   assert.equal(target, 0xd27fa09);
   assert.equal(offset + patched.length + patched.readInt32LE(2), target);
-  assert.deepEqual(enabledMods(catalog, { ...saved, 'silent-type': false }), []);
+  assert.deepEqual(enabledMods(catalog, { ...saved, silentType: false }), []);
 });
 
 test('StreamQuality makes the stream quality checks return true on both platforms', () => {
