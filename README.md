@@ -15,26 +15,32 @@
 
 ## Getting started
 
-### Windows x64
+Quit Discord before installing or updating. On Windows, quit it from the system tray.
 
-1. Install [Node.js 24 or newer](https://nodejs.org/en/download) with the default settings.
-2. [Download Oxide.exe](https://github.com/pxlarified/Oxide/releases/latest/download/Oxide.exe) and quit Discord from the system tray.
-3. Open `Oxide.exe` and select **Install**. Oxide downloads and verifies Discord Phoenix, then installs a separate copy.
-4. Select **Launch Discord**. Open **User Settings** and choose **Oxide** below Notifications.
+| Platform | Download | Open |
+| --- | --- | --- |
+| Windows x64 | [Oxide.exe](https://github.com/pxlarified/Oxide/releases/latest/download/Oxide.exe) | Run the installer. |
+| macOS on Apple Silicon | [Oxide.dmg](https://github.com/pxlarified/Oxide/releases/latest/download/Oxide.dmg) | Open the disk image and double-click **Oxide Installer**. |
 
-To launch Oxide later, open `%LOCALAPPDATA%\Discord Oxide\Discord Oxide.exe`. On first install, Oxide copies preferences from a previous Discord Firebird installation in the same parent folder.
+Select **Install**. Oxide downloads and verifies Discord Phoenix Development 2.0.101686 and installs a separate copy. Both installers include Node.js and the compiled mod runtime. The Mac installer uses a local signature and lacks Apple notarization. macOS may block it on first open.
 
-To update, quit Discord from the tray and run the latest installer. **Update to v…** and **Repair / update** keep your mod preferences. **Browse** lets you choose an extracted Phoenix folder. **Uninstall** removes the Oxide folder and its preferences.
+Select **Launch Discord** and open **User Settings**. On Windows, choose **Oxide** below Notifications. On macOS, choose **Mods** under **Oxide**.
 
-### macOS on Apple Silicon
+To launch Oxide later, open `%LOCALAPPDATA%\Discord Oxide\Discord Oxide.exe` on Windows or `~/Applications/Discord Oxide.app` on macOS. On Mac, quit Discord Development before opening Oxide. The apps share a bundle identifier and may share profile data.
 
-Follow the [macOS build instructions](#macos-arm64) to create the app from your local copy of Discord Development.
+### Updating or removing Oxide
+
+Run the latest installer and select **Update to v…** or **Repair / update**. Both keep your mod preferences. Windows reuses a compatible Oxide installation. The Mac installer downloads a fresh Phoenix app.
+
+Use **Browse** to select an extracted Phoenix folder on Windows or the original Discord Development app on macOS. **Reset** restores the default source.
+
+**Uninstall** asks for confirmation before removing the Oxide copy. Windows removes the preferences stored inside the installation. macOS keeps your preferences in `app.oxide.mods`.
 
 ## Managing mods
 
 Oxide enables all available mods by default. On Windows, click a mod name or chevron to show its options. You can also focus the name and press Space. The switch on the right turns the mod on or off and preserves its options. Runtime changes apply immediately. For binary changes, quit Discord from the tray and reopen Discord Oxide.
 
-On macOS, open **User Settings** and choose **Mods** under **Oxide**. Quit and reopen Oxide to apply changes.
+On macOS, quit and reopen Oxide to apply changes.
 
 [Silent type](mods/silent-type.json) hides the animated dots on your avatar in the server member list and stops Phoenix from sending typing notifications. You can still see when other members type.
 
@@ -56,11 +62,18 @@ Without `--output`, the patcher checks compatibility without writing files. Reus
 
 The patcher builds Discord Oxide as a separate copy of Discord Development. It checks the original executable against the SHA-256 hashes in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
 
-#### Windows installer
+#### Building the installers
 
-Run `node windows/compile.mjs` on Windows x64 to build `Oxide.exe` with the .NET Framework compiler and WPF. The installer and the installed client both need Node.js 24 or newer on PATH.
+Use an official Node.js 24 distribution with its license file. Run the build on the target platform.
 
-Phoenix draws the tab and page title. Oxide hosts the mod controls in a WPF pane below the title and saves preferences in `.oxide\build.json`.
+| Platform | Command | Requirements | Output |
+| --- | --- | --- | --- |
+| Windows x64 | `node windows/compile.mjs` | .NET Framework compiler and WPF | `Oxide.exe` |
+| macOS arm64 | `node macos/compile.mjs` | Xcode Command Line Tools | `Oxide.dmg` |
+
+Both native windows read their state from `install.mjs`. It selects the source, verifies the package download, runs the patcher and handles removal. `package.mjs` lists the shared modules and mod manifests to bundle.
+
+On Windows, Phoenix draws the tab and page title. Oxide hosts the mod controls in a WPF pane below the title and saves preferences in `.oxide\build.json`. On first install, Oxide imports preferences from a previous Discord Firebird installation in the same parent folder.
 
 #### Windows command line
 
@@ -105,7 +118,7 @@ Use `--no-settings` to apply fixed patches on disk. Without mod IDs, this applie
 
 ### Publishing a release
 
-Increase `version` in [project.properties](project.properties), for example to `version=0.1.1`. When the change reaches `main`, GitHub Actions runs the tests, builds `Oxide.exe` and attaches it to the [release](https://github.com/pxlarified/Oxide/releases). The first release lists all commits. Later releases list commits since the previous release.
+Increase `version` in [project.properties](project.properties), for example to `version=0.1.2`. When the change reaches `main`, GitHub Actions runs the tests and builds the installers on Windows and macOS. Once both builds succeed, it publishes `Oxide.exe` and `Oxide.dmg` in the same [release](https://github.com/pxlarified/Oxide/releases). The first release lists all commits. Later releases list commits since the previous release.
 
 ### Testing
 
@@ -121,7 +134,7 @@ Give each manifest a stable `id` for settings and command-line selection and a `
 
 #### Windows runtime mods
 
-Register the filename without the extension in the Windows mod list in [phoenix.mjs](phoenix.mjs). Add `mods/<file>.json` with the ID, name, description, settings, `"runtime": true` and `"patches": { "windows": [] }`. Add a public class in `mods/<file>.cs` that extends [Oxide.Mod](windows/Mod.cs) and returns the manifest ID. Rebuild the installer to include the mod. See [Platform indicator](mods/platform-indicator.cs) for a complete example.
+Register the filename without the extension in the Windows mod list in [settings.mjs](settings.mjs). Add `mods/<file>.json` with the ID, name, description, settings, `"runtime": true` and `"patches": { "windows": [] }`. Add a public class in `mods/<file>.cs` that extends [Oxide.Mod](windows/Mod.cs) and returns the manifest ID. Rebuild the installer to include the mod. See [Platform indicator](mods/platform-indicator.cs) for a complete example.
 
 | API | Behavior |
 | --- | --- |
@@ -134,7 +147,7 @@ The framework renders controls from the manifest and restarts a running mod when
 
 #### Binary patches
 
-Add a JSON file in [mods](mods/) and register its filename without the extension in `mods` in [phoenix.mjs](phoenix.mjs). Provide separate `patches.macos` and `patches.windows` arrays. Each patch needs a file offset and equal-length hex strings in disk byte order. The [framework](framework.mjs) checks the expected bytes and rejects overlapping edits before changing the executable.
+Add a JSON file in [mods](mods/) and register its filename without the extension in `modCatalog` in [settings.mjs](settings.mjs). Provide separate `patches.macos` and `patches.windows` arrays. Each patch needs a file offset and equal-length hex strings in disk byte order. The [framework](framework.mjs) checks the expected bytes and rejects overlapping edits before changing the executable.
 
 For optional switches, add a `settings` object like the one in [SilentType](mods/silent-type.json). Each key needs a `label` and a boolean `default`. Set `setting` on each patch that the switch controls. Patches without a key apply whenever the mod is enabled. Keep keys stable across builds so saved preferences still match. Settings validates all patches together, including disabled ones.
 

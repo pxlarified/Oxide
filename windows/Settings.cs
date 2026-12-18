@@ -48,7 +48,8 @@ namespace Oxide
             original = File.ReadAllText(file);
             build = json.Deserialize<Dictionary<string, object>>(original);
             if (build.ContainsKey("pending")) {
-                var start = new ProcessStartInfo("node.exe", "windows-settings.mjs --apply") {
+                string node = Path.Combine(dir, "node.exe");
+                var start = new ProcessStartInfo(File.Exists(node) ? node : "node.exe", "windows-settings.mjs --apply") {
                     WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardError = true
                 };

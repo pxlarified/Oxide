@@ -1,7 +1,21 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+export function modCatalog(platform, positionals = [], settings = true) {
+  const mods = ['silent-type', 'stream-quality', 'vc-double-click'];
+  if (platform === 'windows') mods.push('platform-indicator');
+  const available = new Map();
+  for (const file of mods) {
+    const mod = JSON.parse(readFileSync(new URL('./mods/' + file + '.json', import.meta.url), 'utf8'));
+    const patches = mod.patches[platform];
+    if (!patches) throw new Error(`Missing ${platform} patches for ${file}`);
+    available.set(file, { ...mod, patches });
+  }
+  const selected = positionals.length ? positionals.filter(id => id !== 'settings') :
+    settings ? mods : ['silent-type', 'stream-quality'];
+  return settingsCatalog(available, selected);
+}
 
 export function settingsCatalog(available, selected) {
   const ids = new Set();
@@ -54,10 +68,7 @@ export function loadSettings(binary) {
   binary.writeUInt32LE(start + size - 32, 20);
 }
 
-export function installSettings(app, catalog, oxideVersion) {
-  const dir = join(app, 'Contents/Frameworks');
-  mkdirSync(dir, { recursive: true });
-  const library = join(dir, 'Oxide.dylib');
+export function compileSettings(library, catalog, oxideVersion) {
   execFileSync('/usr/bin/clang', ['-arch', 'arm64', '-dynamiclib', '-fobjc-arc', '-framework', 'AppKit', '-framework', 'QuartzCore',
     '-DOXIDE_CATALOG="' + Buffer.from(JSON.stringify(catalog)).toString('base64') + '"',
     ...(oxideVersion ? ['-DOXIDE_VERSION="' + oxideVersion + '"'] : []),

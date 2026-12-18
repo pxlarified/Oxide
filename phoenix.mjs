@@ -2,7 +2,7 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { applyMods, enabledMods, restoreMods } from './framework.mjs';
-import { loadSettings, settingsCatalog } from './settings.mjs';
+import { loadSettings, modCatalog } from './settings.mjs';
 import { buildMacOS } from './macos.mjs';
 import { buildWindows, previousBuild, windowsSource } from './windows.mjs';
 import { sidebar } from './windows/sidebar.mjs';
@@ -52,7 +52,7 @@ function checkOutput(source, path, platform) {
   return { output, existing };
 }
 
-export function main(args = process.argv.slice(2), { update = false } = {}) {
+export function main(args = process.argv.slice(2), { update = false, bundled = false } = {}) {
   const { values, positionals } = parseArgs({
     args,
     options: {
@@ -70,20 +70,9 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
     return;
   }
   const platform = targetPlatform(values.platform);
-  const mods = ['silent-type', 'stream-quality', 'vc-double-click'];
-  if (platform === 'windows') mods.push('platform-indicator');
   const build = builds[platform];
-  const available = new Map();
-  for (const file of mods) {
-    const mod = readJson(join(import.meta.dirname, 'mods', file + '.json'));
-    const patches = mod.patches[platform];
-    if (!patches) throw new Error(`Missing ${platform} patches for ${file}`);
-    available.set(file, { ...mod, patches });
-  }
   const settings = !values['no-settings'];
-  const selected = positionals.length ? positionals.filter(id => id !== 'settings') :
-    settings ? mods : ['silent-type', 'stream-quality'];
-  const catalog = settingsCatalog(available, selected);
+  const catalog = modCatalog(platform, positionals, settings);
   if (values.list) {
     console.log('Oxide', oxideVersion, 'Phoenix Development', version, platform);
     console.log('Settings is included by default. Use --no-settings for fixed patches.');
@@ -92,7 +81,8 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
   }
   if (!settings && positionals.includes('settings'))
     throw new Error('Cannot combine settings with --no-settings.');
-  for (const id of selected) {
+  for (const id of positionals) {
+    if (id === 'settings') continue;
     const mod = catalog.find(entry => entry.id === id || entry.file === id);
     if (!mod) throw new Error(`Unknown mod ${id}`);
     if (!settings && mod.runtime)
@@ -126,7 +116,7 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
 
   const destination = update ? { output: source, existing: true } : checkOutput(source, values.output, platform);
   const install = windows ? buildWindows : buildMacOS;
-  install({ source, ...destination, ...build, binary, edits, catalog, settings, oxideVersion, phoenixVersion: version });
+  install({ source, ...destination, ...build, binary, edits, catalog, settings, bundled, oxideVersion, phoenixVersion: version });
 }
 
 if (import.meta.main) {

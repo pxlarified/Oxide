@@ -34,10 +34,13 @@
           <TextBlock FontSize="30" FontWeight="Bold" Text="Oxide"/>
           <TextBlock x:Name="Version" FontSize="14" Foreground="#B6B8C3" Margin="10,0,0,5" VerticalAlignment="Bottom"/>
         </StackPanel>
-        <TextBlock Foreground="#B6B8C3" Text="Discord Phoenix Development 2.0.101686 for Windows"/>
+        <TextBlock x:Name="Subtitle" Foreground="#B6B8C3"/>
       </StackPanel>
     </DockPanel>
-    <TextBlock FontWeight="SemiBold" Text="Phoenix source" Margin="0,0,0,9"/>
+    <DockPanel Margin="0,0,0,9" LastChildFill="False">
+      <TextBlock FontWeight="SemiBold" Text="Phoenix source"/>
+      <TextBlock x:Name="Installed" DockPanel.Dock="Right" Foreground="#6EC59F"/>
+    </DockPanel>
     <Border Padding="14" CornerRadius="10" Background="#23242B">
       <DockPanel>
         <Button x:Name="Browse" DockPanel.Dock="Right" Content="Browse"/>
@@ -51,9 +54,9 @@
     <TextBlock x:Name="Status" Margin="0,12,0,8" TextWrapping="Wrap"/>
     <ProgressBar x:Name="Progress" Height="3" Foreground="#6EC59F" Visibility="Hidden"/>
     <DockPanel Margin="0,20,0,0" LastChildFill="False">
-      <Button x:Name="Remove" Foreground="#FF9499" Content="Uninstall"/>
+      <Button x:Name="Remove" Visibility="Collapsed" Foreground="#FF9499" Content="Uninstall"/>
       <Button x:Name="Install" DockPanel.Dock="Right" Background="#3D7864" IsDefault="True"/>
-      <Button x:Name="Launch" DockPanel.Dock="Right" Margin="0,0,10,0" Content="Launch Discord"/>
+      <Button x:Name="Launch" Visibility="Collapsed" DockPanel.Dock="Right" Margin="0,0,10,0" Content="Launch Discord"/>
     </DockPanel>
   </StackPanel>
 </Window>

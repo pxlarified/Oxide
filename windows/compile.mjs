@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -14,7 +14,7 @@ export function assemblyVersion(version) {
   return `${match[1]}.${match[2]}.${match[3]}.0`;
 }
 
-function compile(output, files, resources, metadata) {
+function compile(output, files, resources, metadata, binaries = {}) {
   const framework = join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319');
   const wpf = ['WindowsBase', 'PresentationCore', 'PresentationFramework', 'UIAutomationClient', 'UIAutomationTypes'];
   const sources = files.map(path => resolve(root, path));
@@ -40,6 +40,7 @@ function compile(output, files, resources, metadata) {
       ...wpf.map(name => '/reference:' + join(framework, 'WPF', name + '.dll')),
       '/win32icon:' + join(root, icon),
       ...resources.map(path => '/resource:' + join(root, path) + ',' + path),
+      ...Object.entries(binaries).map(([name, file]) => '/resource:' + file + ',' + name),
       ...sources,
     ], { cwd: root, windowsHide: true, stdio: 'inherit' });
   } finally {
@@ -69,13 +70,23 @@ if (import.meta.main) {
     const { default: build } = await import('../build.json', { with: { type: 'json' } });
     compileRuntime(resolve(root, '..'), root, build.catalog, build.version);
   } else {
+    if (process.platform !== 'win32' || process.arch !== 'x64')
+      throw new Error('Build the Windows installer on Windows with Node.js x64.');
     const { oxideVersion } = await import('../version.mjs');
-    const mods = readdirSync(join(root, 'mods')).filter(file => /\.(cs|json)$/.test(file));
-    compile(resolve(process.argv[2] ?? 'Oxide.exe'), ['windows/Installer.cs', 'windows/FolderPicker.cs'], [
-      'windows/Installer.xaml', icon, 'windows/compile.mjs', 'windows/install.mjs',
-      'windows/sidebar.mjs', ...runtime, 'project.properties', 'version.mjs',
-      'phoenix.mjs', 'framework.mjs', 'macos.mjs', 'settings.mjs',
-      'windows.mjs', 'windows-settings.mjs', ...mods.map(file => 'mods/' + file),
-    ], { title: 'Oxide Installer', version: oxideVersion });
+    const { modCatalog } = await import('../settings.mjs');
+    const { installerFiles, nodeLicense } = await import('../package.mjs');
+    const temp = mkdtempSync(join(tmpdir(), 'oxide-runtime-'));
+    try {
+      compileRuntime(temp, temp, modCatalog('windows'), oxideVersion);
+      compile(resolve(process.argv[2] ?? 'Oxide.exe'), ['windows/Installer.cs', 'windows/FolderPicker.cs'], [
+        'windows/Installer.xaml', icon, 'windows-settings.mjs', ...installerFiles('windows'),
+      ], { title: 'Oxide Installer', version: oxideVersion }, {
+        'Discord Oxide.exe': join(temp, 'Discord Oxide.exe'),
+        'node.exe': process.execPath,
+        'NODE-LICENSE': nodeLicense(),
+      });
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
   }
 }

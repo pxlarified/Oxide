@@ -48,7 +48,7 @@ function legacyPreferences(output) {
   }
 }
 
-export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, settings, oxideVersion, phoenixVersion }) {
+export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, settings, bundled, oxideVersion, phoenixVersion }) {
   const previous = existing && previousBuild(output);
   const build = { name: appName, version: oxideVersion, phoenix: phoenixVersion, executable, sha256 };
   if (settings) {
@@ -74,13 +74,20 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
     mkdirSync(dir);
     writeFileSync(join(dir, 'build.json'), JSON.stringify(build));
     if (settings) {
-      compileRuntime(app, dir, catalog, oxideVersion);
+      if (bundled) {
+        copyFileSync(join(import.meta.dirname, 'Discord Oxide.exe'), join(app, 'Discord Oxide.exe'));
+        for (const file of ['node.exe', 'NODE-LICENSE'])
+          copyFileSync(join(import.meta.dirname, file), join(dir, file));
+      } else {
+        compileRuntime(app, dir, catalog, oxideVersion);
+      }
       mkdirSync(join(dir, 'windows'), { recursive: true });
       copyFileSync(join(import.meta.dirname, 'windows/sidebar.mjs'), join(dir, 'windows/sidebar.mjs'));
       for (const file of ['framework.mjs', 'windows-settings.mjs'])
         copyFileSync(join(import.meta.dirname, file), join(dir, file));
+      const node = bundled ? '"%~dp0.oxide\\node.exe"' : 'node';
       writeFileSync(join(app, 'Oxide Settings.cmd'),
-        '@echo off\r\nnode "%~dp0.oxide\\windows-settings.mjs"\r\nif errorlevel 1 pause\r\n');
+        '@echo off\r\n' + node + ' "%~dp0.oxide\\windows-settings.mjs"\r\nif errorlevel 1 pause\r\n');
     }
     const file = join(app, executable);
     writeFileSync(file, binary);

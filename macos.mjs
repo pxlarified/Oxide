@@ -1,19 +1,26 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { installSettings } from './settings.mjs';
+import { compileSettings } from './settings.mjs';
 
 const appName = 'Discord Oxide';
 
-export function buildMacOS({ source, output, existing, executable, binary, edits, catalog, settings, oxideVersion }) {
+export function previousMacBuild(output) {
+  const plist = join(output, 'Contents/Info.plist');
+  if (lstatSync(output).isDirectory() && lstatSync(plist, { throwIfNoEntry: false })?.isFile()) {
+    const info = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', plist]));
+    if ([appName, 'Discord Firebird'].includes(info.CFBundleName) &&
+        info.CFBundleExecutable === 'Discord Development' &&
+        info.CFBundleIdentifier === 'com.hnc.DiscordDevelopment')
+      return { version: info.OxideVersion };
+  }
+  throw new Error('Only existing Discord Oxide or Firebird builds can be replaced.');
+}
+
+export function buildMacOS({ source, output, existing, executable, binary, edits, catalog, settings, bundled, oxideVersion }) {
   if (process.platform !== 'darwin')
     throw new Error('Building a macOS app requires macOS and the Xcode Command Line Tools.');
-  if (existing) {
-    const plist = join(output, 'Contents/Info.plist');
-    const name = execFileSync('/usr/bin/plutil', ['-extract', 'CFBundleName', 'raw', plist], { encoding: 'utf8' });
-    if (![appName, 'Discord Firebird'].includes(name.trim()))
-      throw new Error('Only existing Discord Oxide or Firebird builds can be replaced.');
-  }
+  if (existing) previousMacBuild(output);
   const temp = mkdtempSync(join(dirname(output), '.phoenix-'));
   const app = join(temp, appName + '.app');
   try {
@@ -26,7 +33,13 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
     copyFileSync(join(import.meta.dirname, 'Oxide.icns'), join(app, 'Contents/Resources/Oxide.icns'));
     execFileSync('/usr/bin/plutil', ['-replace', 'CFBundleIconFile', '-string', 'Oxide.icns', plist]);
     execFileSync('/usr/bin/plutil', ['-remove', 'CFBundleIconName', plist]);
-    if (settings) installSettings(app, catalog, oxideVersion);
+    if (settings) {
+      const dir = join(app, 'Contents/Frameworks');
+      mkdirSync(dir, { recursive: true });
+      const library = join(dir, 'Oxide.dylib');
+      if (bundled) copyFileSync(join(import.meta.dirname, '../Frameworks/Oxide.dylib'), library);
+      else compileSettings(library, catalog, oxideVersion);
+    }
     writeFileSync(join(app, executable), binary);
     execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', app], { stdio: 'inherit' });
     execFileSync('/usr/bin/codesign', ['--verify', '--strict', '--deep', app], { stdio: 'inherit' });
@@ -34,14 +47,9 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
     for (const { start, end } of edits)
       if (!signed.subarray(start, end).equals(binary.subarray(start, end))) throw new Error('Patch changed during signing');
     // Swap atomically so the old bundle moves into temp only after verification.
-    execFileSync('/usr/bin/swift', ['-e', `
-      import Darwin
-      let args = CommandLine.arguments
-      if renamex_np(args[1], args[2], UInt32(${existing ? 'RENAME_SWAP' : 'RENAME_EXCL'})) != 0 {
-          perror("Installing Oxide")
-          exit(1)
-      }
-    `, app, output], { stdio: 'inherit' });
+    const args = [app, output, existing ? 'replace' : 'create'];
+    if (bundled) execFileSync(join(import.meta.dirname, '../MacOS/swap'), args);
+    else execFileSync('/usr/bin/swift', [join(import.meta.dirname, 'macos/swap.swift'), ...args]);
     console.log('Built', output);
   } finally {
     rmSync(temp, { recursive: true, force: true });
