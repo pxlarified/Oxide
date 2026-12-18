@@ -57,7 +57,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $last = gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty'
           $range = if ($last) { "$last..HEAD" } else { "HEAD" }
-          "# $env:VERSION", "### Changes" | Set-Content notes.md
+          "### Changes" | Set-Content notes.md
           git log --format='- %s (%h).%n%w(0,2,2)%b' $range -- | Add-Content notes.md
           $flags = @()
           if (([semver]$env:VERSION).PreReleaseLabel) { $flags += '--prerelease' }
