@@ -38,7 +38,7 @@ Use **Browse** to select an extracted Phoenix folder on Windows or the original 
 
 ## Managing mods
 
-Oxide enables all available mods by default. On Windows, click a mod name or chevron to show its options. You can also focus the name and press Space. The switch on the right turns the mod on or off and preserves its options. Runtime changes apply immediately. For binary changes, quit Discord from the tray and reopen Discord Oxide.
+Oxide enables all available mods by default. On Windows, click a mod name or chevron to show its options. You can also focus the name and press Space. The switch on the right turns the mod on or off and preserves its options. Runtime changes apply immediately. For patch changes, select **Restart now** in the red banner under **Mods**.
 
 On macOS, quit and reopen Oxide to apply changes.
 

@@ -224,6 +224,7 @@ namespace Oxide
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         Pane page;
         bool reading;
+        bool relaunch;
 
         Host()
         {
@@ -237,6 +238,7 @@ namespace Oxide
                 PostMessage(client.Window, 0x101, 0x1B, unchecked((int)0xC0010001));
             };
             settings.Changed += Restart;
+            settings.RestartRequested += RestartClient;
             foreach (Type type in Assembly.GetExecutingAssembly().GetTypes().Where(t => t.IsSubclassOf(typeof(Mod)) && !t.IsAbstract)) {
                 var mod = (Mod)Activator.CreateInstance(type);
                 mod.Preferences = settings.Preferences;
@@ -249,6 +251,30 @@ namespace Oxide
             client.ProcessId = process.Id;
             timer.Tick += Tick;
             timer.Start();
+        }
+
+        async void RestartClient()
+        {
+            if (!timer.IsEnabled) return;
+            timer.Stop();
+            settings.Page.IsEnabled = false;
+            try {
+                process.CloseMainWindow();
+                // Closing the window can leave Phoenix running in the tray.
+                if (!await Task.Run(() => process.WaitForExit(3000))) {
+                    process.Kill();
+                    await Task.Run(() => process.WaitForExit());
+                }
+            } catch (Exception error) {
+                if (!process.HasExited) {
+                    settings.ShowError("Could not restart Discord Oxide. " + error.Message);
+                    settings.Page.IsEnabled = true;
+                    timer.Start();
+                    return;
+                }
+            }
+            relaunch = true;
+            Application.Current.Shutdown();
         }
 
         void Restart(string id)
@@ -360,7 +386,7 @@ namespace Oxide
             reading = true;
             try {
                 var layout = await Task.Run(() => Layout.Read(window, bounds, view, members, settings.VoiceLabel));
-                if (process.HasExited) return;
+                if (!timer.IsEnabled || process.HasExited) return;
                 timer.Interval = TimeSpan.FromMilliseconds(layout.InSettings ? 24 : 200);
                 ShowLayout(layout, bounds);
             } catch (ElementNotAvailableException) {
@@ -383,15 +409,20 @@ namespace Oxide
         [STAThread]
         static void Main()
         {
-            bool first;
-            using (var single = new Mutex(true, "Local\\DiscordOxide", out first)) {
-                if (!first) return;
-                try {
+            try {
+                bool first;
+                using (var single = new Mutex(true, "Local\\DiscordOxide", out first)) {
+                    if (!first) return;
                     var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                    using (var host = new Host()) app.Run();
-                } catch (Exception e) {
-                    MessageBox.Show(e.GetBaseException().Message, "Discord Oxide");
+                    using (var host = new Host()) {
+                        app.Run();
+                        if (!host.relaunch) return;
+                    }
                 }
+                // Release the single-instance mutex before startup applies pending patches.
+                Process.Start(Assembly.GetExecutingAssembly().Location);
+            } catch (Exception e) {
+                MessageBox.Show(e.GetBaseException().Message, "Discord Oxide");
             }
         }
     }
