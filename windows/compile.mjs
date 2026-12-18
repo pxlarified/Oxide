@@ -69,11 +69,12 @@ if (import.meta.main) {
     const { default: build } = await import('../build.json', { with: { type: 'json' } });
     compileRuntime(resolve(root, '..'), root, build.catalog, build.version);
   } else {
-    const { oxideVersion } = await import('../phoenix.mjs');
+    const { oxideVersion } = await import('../version.mjs');
     const mods = readdirSync(join(root, 'mods')).filter(file => /\.(cs|json)$/.test(file));
     compile(resolve(process.argv[2] ?? 'Oxide.exe'), ['windows/Installer.cs'], [
       'windows/Installer.xaml', icon, 'windows/compile.mjs', 'windows/install.mjs',
-      'windows/sidebar.mjs', ...runtime, 'phoenix.mjs', 'framework.mjs', 'macos.mjs', 'settings.mjs',
+      'windows/sidebar.mjs', ...runtime, 'project.properties', 'version.mjs',
+      'phoenix.mjs', 'framework.mjs', 'macos.mjs', 'settings.mjs',
       'windows.mjs', 'windows-settings.mjs', ...mods.map(file => 'mods/' + file),
     ], { title: 'Oxide Installer', version: oxideVersion });
   }
