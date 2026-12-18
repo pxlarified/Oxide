@@ -1,13 +1,12 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
-import { applyMods, enabledMods } from './framework.mjs';
+import { applyMods, enabledMods, restoreMods } from './framework.mjs';
 import { loadSettings, settingsCatalog } from './settings.mjs';
 import { buildMacOS } from './macos.mjs';
-import { buildWindows, windowsSource } from './windows.mjs';
+import { buildWindows, previousBuild, windowsSource } from './windows.mjs';
 
-const version = '2.0.101686';
-const mods = ['silent-type', 'stream-quality', 'vc-double-click'];
+export const version = '2.0.101686';
 const builds = {
   macos: {
     executable: 'Contents/MacOS/Discord Development',
@@ -50,8 +49,9 @@ function checkOutput(source, path, platform) {
   return { output, existing };
 }
 
-function main() {
+export function main(args = process.argv.slice(2), { update = false } = {}) {
   const { values, positionals } = parseArgs({
+    args,
     options: {
       platform: { type: 'string' },
       source: { type: 'string' },
@@ -62,6 +62,8 @@ function main() {
     allowPositionals: true,
   });
   const platform = targetPlatform(values.platform);
+  const mods = ['silent-type', 'stream-quality', 'vc-double-click'];
+  if (platform === 'windows') mods.push('platform-indicator');
   const build = builds[platform];
   const available = new Map();
   for (const id of mods) {
@@ -81,10 +83,10 @@ function main() {
     throw new Error('Cannot combine settings with --no-settings.');
   const selected = positionals.length ? positionals.filter(id => id !== 'settings') :
     settings ? mods : ['silent-type', 'stream-quality'];
-  if (!settings && selected.includes('vc-double-click'))
-    throw new Error('vcDoubleClick requires the Firebird runtime. Remove --no-settings.');
   for (const id of selected) {
     if (!available.has(id)) throw new Error(`Unknown mod ${id}`);
+    if (!settings && available.get(id).runtime)
+      throw new Error(`${id} requires the Firebird runtime. Remove --no-settings.`);
   }
   const windows = platform === 'windows';
   const source = realpathSync(values.source ?? (windows ? windowsSource(version) : '/Applications/Discord Development.app'));
@@ -100,13 +102,19 @@ function main() {
 
   const binary = readFileSync(join(source, build.executable));
   const catalog = settingsCatalog(available, selected);
-  const edits = applyMods(binary, build, settings ? catalog.filter(mod => mod.id !== 'vc-double-click') :
+  if (update) {
+    if (!windows || !settings || source !== resolve(values.output) || !lstatSync(values.output).isDirectory())
+      throw new Error('Choose the existing Firebird installation.');
+    previousBuild(source);
+    restoreMods(binary, catalog);
+  }
+  const edits = applyMods(binary, build, settings ? catalog.filter(mod => mod.patches.length || !mod.runtime) :
     enabledMods(catalog), { validateOnly: settings });
   if (settings && !windows) loadSettings(binary);
   for (const edit of edits) console.log(edit.name, '0x' + edit.start.toString(16), edit.bytes.toString('hex'));
   if (values.output === undefined) return console.log('Check passed. No files written.');
 
-  const destination = checkOutput(source, values.output, platform);
+  const destination = update ? { output: source, existing: true } : checkOutput(source, values.output, platform);
   const install = windows ? buildWindows : buildMacOS;
   install({ source, ...destination, ...build, binary, edits, catalog, settings });
 }

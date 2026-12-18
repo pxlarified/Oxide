@@ -1,0 +1,61 @@
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Background="{DynamicResource Surface}" TextElement.Foreground="{DynamicResource Primary}"
+        TextElement.FontFamily="Segoe UI" TextElement.FontSize="14" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+  <Border.Resources>
+    <Style TargetType="CheckBox">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border Name="Track" CornerRadius="12" Width="48" Height="24"
+                    BorderThickness="1" BorderBrush="{DynamicResource Divider}" Background="{DynamicResource TrackOff}">
+              <Ellipse Name="Thumb" Width="16" Height="16" Margin="3" Fill="{DynamicResource ThumbOff}" HorizontalAlignment="Left"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Track" Property="Background" Value="#5865F2"/>
+                <Setter TargetName="Track" Property="BorderBrush" Value="#20FFFFFF"/>
+                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                <Setter TargetName="Thumb" Property="Fill" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.86"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Track Name="PART_Track" IsDirectionReversed="True" Margin="4">
+              <Track.Thumb>
+                <Thumb>
+                  <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb">
+                      <Border Background="{DynamicResource Secondary}" Opacity="0.55" CornerRadius="4"/>
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Border.Resources>
+  <DockPanel Margin="16,0,0,0">
+    <TextBlock x:Name="Notice" DockPanel.Dock="Bottom" TextWrapping="Wrap" MaxWidth="696"
+               Foreground="{DynamicResource Primary}" Margin="16,0,32,0"/>
+    <ScrollViewer VerticalScrollBarVisibility="Visible" Focusable="True">
+      <StackPanel x:Name="Cards" Margin="16,64,16,48" MaxWidth="696">
+        <TextBlock FontWeight="SemiBold" FontSize="24" Margin="0,0,0,29" Text="Mods"/>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Border>

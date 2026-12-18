@@ -1,0 +1,12 @@
+{
+  "name": "platformIndicator",
+  "description": "Show the devices Discord lists for online members.",
+  "runtime": true,
+  "settings": {
+    "desktop": { "label": "Desktop", "default": true },
+    "web": { "label": "Web", "default": true },
+    "mobile": { "label": "Mobile", "default": true },
+    "vr": { "label": "VR", "default": true }
+  },
+  "patches": { "windows": [] }
+}

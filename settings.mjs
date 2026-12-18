@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 export function settingsCatalog(available, selected) {
   return Array.from(available, ([id, mod]) => {
     const settings = mod.settings ?? {};
-    if (!/^[\w-]+$/.test(id) || typeof settings !== 'object' || Array.isArray(settings))
+    if (!/^[\w-]+$/.test(id) || typeof settings !== 'object' || Array.isArray(settings) ||
+        (mod.runtime !== undefined && typeof mod.runtime !== 'boolean'))
       throw new Error(`Invalid settings for ${id}`);
     for (const [key, option] of Object.entries(settings)) {
       const choices = option?.choices;
@@ -14,7 +15,7 @@ export function settingsCatalog(available, selected) {
         Array.isArray(choices) && choices.length >= 2 && new Set(choices).size === choices.length &&
         choices.every(value => typeof value === 'string' && value.trim()) && choices.includes(option.default);
       if (!valid || !/^[\w-]+$/.test(key) || typeof option.label !== 'string' || !option.label.trim() ||
-          !mod.patches.some(patch => patch.setting === key))
+          (!mod.runtime && !mod.patches.some(patch => patch.setting === key)))
         throw new Error(`Invalid setting ${id}.${key}`);
     }
     const patches = mod.patches.map(({ offset, before, after, setting, when }) => {
@@ -25,7 +26,8 @@ export function settingsCatalog(available, selected) {
         throw new Error(`Invalid condition for ${id}.${setting}`);
       return { offset: Number(offset), before, after, setting, when };
     });
-    return { id, name: mod.name, description: mod.description, enabled: selected.includes(id), settings, patches };
+    return { id, name: mod.name, description: mod.description, enabled: selected.includes(id),
+      runtime: mod.runtime === true, settings, patches };
   });
 }
 

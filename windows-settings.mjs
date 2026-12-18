@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { applyMods, enabledMods } from './framework.mjs';
+import { applyMods, enabledMods, restoreMods } from './framework.mjs';
 
 async function editPreferences({ catalog, preferences }) {
   const options = [];
@@ -37,14 +37,9 @@ function save(build, original) {
   const dir = import.meta.dirname;
   const file = join(dirname(dir), build.executable);
   const binary = readFileSync(file);
-  // Restore only known edits in memory, then verify the original executable hash.
-  for (const mod of build.catalog) {
-    for (const { offset, before, after } of mod.patches) {
-      const current = binary.subarray(offset, offset + before.length / 2);
-      if (current.equals(Buffer.from(after, 'hex'))) current.write(before, 'hex');
-    }
-  }
+  restoreMods(binary, build.catalog);
   applyMods(binary, build, enabledMods(build.catalog, build.preferences));
+  delete build.pending;
 
   const temp = mkdtempSync(join(dir, 'save-'));
   const config = join(dir, 'build.json');
@@ -69,7 +64,9 @@ function save(build, original) {
 try {
   const original = readFileSync(join(import.meta.dirname, 'build.json'), 'utf8');
   const build = JSON.parse(original);
-  if (await editPreferences(build)) save(build, original);
+  if (process.argv[2] === '--apply') {
+    if (build.pending) save(build, original);
+  } else if (await editPreferences(build)) save(build, original);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

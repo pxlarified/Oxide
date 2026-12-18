@@ -19,6 +19,8 @@
 
 [vcDoubleClick](mods/vc-double-click.json) requires two left clicks on the same voice channel in the server sidebar within 500 ms. This also applies to the current voice channel. Invites and keyboard shortcuts keep their usual behavior.
 
+[platformIndicator](mods/platform-indicator.json) adds a device icon to Windows member rows when Phoenix includes a device in the accessible presence label. You can switch off individual device types. A generic online status leaves the row blank. Phoenix 2.0.101686 includes explicit mobile and VR labels. Desktop and web icons require explicit labels too.
+
 The patcher builds Discord Firebird as a separate copy of Discord Development. It checks the original executable against the SHA-256 hashes in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
 
 ## Getting started
@@ -28,6 +30,14 @@ Install Node.js 24 and run the commands from `discord/`. Firebird selects the ho
 Without `--output`, the patcher checks compatibility without writing files. Reuse an output path to replace a previous Firebird build after verification. Choose a separate folder outside the source. The patcher rejects symbolic links and unrelated output folders.
 
 ### Windows x64
+
+Run `node windows/compile.mjs` to build `Firebird.exe` on Windows. It uses the Windows .NET Framework compiler and WPF. Run the installer with Node.js 24 or newer available on PATH. Select **Install** to download the pinned package or **Browse** to select an extracted Phoenix folder. The installer verifies the download before extraction.
+
+Use **Launch Discord** or open `%LOCALAPPDATA%\Discord Firebird\Discord Firebird.exe`. In User Settings, choose **Firebird** below Notifications. The row follows the space above the Nitro section when you scroll. Firebird draws the row and settings pane in windows owned by Phoenix. Runtime changes apply immediately. For binary changes, quit Discord from the tray and reopen Discord Firebird.
+
+**Repair / update** reuses the installed client and preferences. Use **Browse** first to replace its source. **Uninstall** removes the Firebird folder, including mod preferences. Quit Discord before either action.
+
+#### Command line
 
 Use the folder containing `DiscordDevelopment.exe` and `discord-packaging.json` from [Discord's Phoenix Development 2.0.101686 package](https://development.dl2.discordapp.net/distro/phoenix/development/win/x64/2.0.101686/full.distro). To extract a downloaded `full.distro` in an empty folder, run these commands there.
 
@@ -43,9 +53,7 @@ node phoenix.mjs --source "C:\Phoenix\files"
 node phoenix.mjs --platform windows --source "C:\Phoenix\files" --output "$env:LOCALAPPDATA\Discord Firebird"
 ```
 
-You can omit `--source` for installations under `%LOCALAPPDATA%\DiscordPhoenix` or `%LOCALAPPDATA%\DiscordDevelopment`, including their `app-2.0.101686` subfolders. Quit the original and launch `Firebird.cmd` in the output folder. Keep the helper files alongside it. The edits invalidate the copy's original Windows signature.
-
-When vcDoubleClick is enabled, the launcher starts a Windows PowerShell helper that installs a low-level mouse hook until Firebird exits. It checks the process under the pointer before querying Firebird's accessibility tree. If the lookup takes longer than 100 ms, the click passes through. Opening `DiscordDevelopment.exe` directly bypasses vcDoubleClick.
+You can omit `--source` for installations under `%LOCALAPPDATA%\DiscordPhoenix` or `%LOCALAPPDATA%\DiscordDevelopment`, including their `app-2.0.101686` subfolders. The edits invalidate the copy's original Windows signature. When cross-building on another platform, run `Build Firebird.cmd` once on Windows to compile the runtime. Opening the underlying `DiscordDevelopment.exe` directly skips runtime mods.
 
 ### macOS arm64
 
@@ -62,15 +70,15 @@ Quit Discord Development or the previous SilentType copy before opening Discord 
 
 ## Managing mods
 
-Firebird includes Settings and enables all three mods by default. To choose a different set of initially enabled mods, pass their IDs on the command line. Disabling a mod preserves its individual settings.
+Firebird enables the available mods by default. To choose a different set of initially enabled mods, pass their IDs on the command line. Disabling a mod preserves its individual settings.
 
-On Windows, quit Firebird and open `Firebird Settings.cmd` in the output folder. Enter an option number to change it, then enter `S` to save or `Q` to cancel. Saving verifies the executable and writes the selected edits to the copy. Rebuilding in the same folder preserves your choices.
+For debugging on Windows, quit Firebird and open `Firebird Settings.cmd` in the output folder. Enter an option number to change it, then enter `S` to save or `Q` to cancel. Saving verifies the executable and writes the selected edits to the copy.
 
 On macOS, open User Settings and choose Mods under Firebird. [Firebird](mods/sidebar.h) inserts the section into Phoenix's sidebar. The [controls](mods/page.h) use an AppKit view over the right pane. Firebird saves your choices in the `app.firebird.mods` preferences domain. Quit and reopen Firebird to apply them through the signed native library at startup.
 
 SilentType has separate switches for local dots and outgoing notifications. Other people can see you type if you turn off outgoing suppression, even if you hide your local dots.
 
-Use `--no-settings` to skip the manager and apply the selected mods with their default settings on disk. Without mod IDs, this applies SilentType and StreamQuality. This mode omits vcDoubleClick and the Windows launcher. Open `DiscordDevelopment.exe` directly on Windows.
+Use `--no-settings` to apply fixed patches on disk. Without mod IDs, this applies SilentType and StreamQuality. This mode omits runtime mods and the settings UI. Open `DiscordDevelopment.exe` directly on Windows.
 
 ## Testing
 
@@ -81,6 +89,21 @@ To check StreamQuality, open the Go Live modal in a voice channel. The HD upsell
 To check vcDoubleClick, click a voice channel once and wait a second. You should remain disconnected. Double-click the same row to join. Text channels and the chat button beside a voice channel should still open with one click.
 
 ## Adding mods
+
+### Windows runtime mods
+
+Register the ID in the Windows mod list in [phoenix.mjs](phoenix.mjs). Add `mods/<id>.json` with `"runtime": true`, a name, description, settings and `"patches": { "windows": [] }`. Add a public class in `mods/<id>.cs` that extends [Firebird.Mod](windows/Mod.cs) and returns the same ID. Rebuild the installer to include the mod. See [platformIndicator](mods/platform-indicator.cs) for a complete example.
+
+| API | Behavior |
+| --- | --- |
+| `Start(Client)` | Runs when the Discord window becomes available or the mod is enabled. |
+| `Setting<T>(key)` | Reads a Boolean or a choice string from this mod's preferences. |
+| `Render(Frame)` | Receives visible member and voice rows in client coordinates. Use `frame.Decorate` for a member icon. |
+| `Stop()` | Releases resources before disabling, reconfiguring or closing the mod. |
+
+The framework renders controls from the manifest and restarts a running mod when its settings change. Keep callbacks short. The host queries AccessKit in the background and passes a snapshot to the UI thread.
+
+### Binary patches
 
 Add a JSON file in [mods](mods/) and register its filename without the extension in `mods` in [phoenix.mjs](phoenix.mjs). Provide separate `patches.macos` and `patches.windows` arrays. Each patch needs a file offset and equal-length hex strings in disk byte order. The [framework](framework.mjs) checks the expected bytes and rejects overlapping edits before changing the executable.
 

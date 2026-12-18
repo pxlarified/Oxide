@@ -4,6 +4,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { applyMods, enabledMods, modPreferences } from './framework.mjs';
+import { compileRuntime } from './windows/compile.mjs';
 
 const appName = 'Discord Firebird';
 
@@ -18,10 +19,11 @@ export function windowsSource(version) {
   throw new Error('Use --source to select the Windows Phoenix folder containing DiscordDevelopment.exe.');
 }
 
-function previousBuild(output) {
+export function previousBuild(output) {
   const dir = join(output, '.firebird');
   const file = join(dir, 'build.json');
-  if (lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() &&
+  if (lstatSync(output, { throwIfNoEntry: false })?.isDirectory() &&
+      lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() &&
       lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
     const previous = JSON.parse(readFileSync(file, 'utf8'));
     if (previous.name === appName && previous.executable === 'DiscordDevelopment.exe' &&
@@ -43,21 +45,20 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
   const app = join(temp, appName);
   const backup = join(temp, 'previous');
   try {
+    const generated = new Set([executable, '.firebird', 'Discord Firebird.exe',
+      'Firebird.cmd', 'Firebird Settings.cmd', 'Build Firebird.cmd'].map(file => join(source, file)));
     cpSync(source, app, {
       recursive: true,
       filter(path) {
         if (lstatSync(path).isSymbolicLink()) throw new Error('Unexpected link in Windows source: ' + path);
-        return path !== join(source, executable);
+        return !generated.has(path);
       },
     });
     const dir = join(app, '.firebird');
     mkdirSync(dir);
     writeFileSync(join(dir, 'build.json'), JSON.stringify(build));
     if (settings) {
-      copyFileSync(join(import.meta.dirname, 'mods', 'vc-double-click.cs'), join(dir, 'vc-double-click.cs'));
-      copyFileSync(join(import.meta.dirname, 'windows-launch.mjs'), join(dir, 'windows-launch.mjs'));
-      writeFileSync(join(app, 'Firebird.cmd'),
-        '@echo off\r\nnode "%~dp0.firebird\\windows-launch.mjs"\r\nif errorlevel 1 pause\r\n');
+      compileRuntime(app, dir, catalog);
       for (const file of ['framework.mjs', 'windows-settings.mjs'])
         copyFileSync(join(import.meta.dirname, file), join(dir, file));
       writeFileSync(join(app, 'Firebird Settings.cmd'),

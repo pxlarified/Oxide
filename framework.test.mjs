@@ -6,6 +6,19 @@ import { applyMods, enabledMods, modPreferences } from './framework.mjs';
 import { targetPlatform } from './phoenix.mjs';
 import silentType from './mods/silent-type.json' with { type: 'json' };
 import streamQuality from './mods/stream-quality.json' with { type: 'json' };
+import indicator from './mods/platform-indicator.json' with { type: 'json' };
+
+test('runtime mods migrate preferences without creating binary patches', () => {
+  const mod = { ...indicator, patches: indicator.patches.windows };
+  const catalog = settingsCatalog(new Map([['platform-indicator', mod]]), ['platform-indicator']);
+  const saved = modPreferences(catalog, { 'platform-indicator.mobile': false });
+  assert.equal(saved['platform-indicator'], true);
+  assert.equal(saved['platform-indicator.mobile'], false);
+  assert.equal(saved['platform-indicator.vr'], true);
+  assert.deepEqual(enabledMods(catalog, saved), []);
+  mod.runtime = false;
+  assert.throws(() => settingsCatalog(new Map([['platform-indicator', mod]]), []), /Invalid setting/);
+});
 
 test('a later conflict leaves the entire input untouched', () => {
   const binary = Buffer.from('00112233', 'hex');

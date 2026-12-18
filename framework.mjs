@@ -1,5 +1,16 @@
 import { hash } from 'node:crypto';
 
+// Reverse only recognized Firebird edits. applyMods verifies the resulting hash
+// before applying any new preferences, even when all mods are disabled.
+export function restoreMods(binary, catalog) {
+  for (const mod of catalog) {
+    for (const { offset, before, after } of mod.patches) {
+      const current = binary.subarray(offset, offset + before.length / 2);
+      if (current.equals(Buffer.from(after, 'hex'))) current.write(before, 'hex');
+    }
+  }
+}
+
 export function applyMods(binary, build, mods, { validateOnly = false } = {}) {
   const hashes = Array.isArray(build.sha256) ? build.sha256 : [build.sha256];
   if (!hashes.includes(hash('sha256', binary)))
