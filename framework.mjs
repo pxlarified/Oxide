@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto';
 
-export function applyMods(binary, build, mods) {
+export function applyMods(binary, build, mods, { validateOnly = false } = {}) {
   if (hash('sha256', binary) !== build.sha256)
     throw new Error('Unsupported executable. Check the Phoenix build and architecture.');
 
@@ -24,6 +24,7 @@ export function applyMods(binary, build, mods) {
     }
   }
 
+  if (validateOnly) return edits;
   for (const { start, bytes } of edits) bytes.copy(binary, start);
   return edits;
 }

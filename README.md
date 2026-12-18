@@ -19,16 +19,26 @@ The patcher builds Discord Firebird as a separate copy of Discord Development. I
 
 ## Getting started
 
-Install Node.js 24 and put Discord Development 2.0.101686 in `/Applications`. Run these commands in `discord/` to check compatibility and build the app.
+Install Node.js 24 and the Xcode Command Line Tools for Settings. Put Discord Development 2.0.101686 in `/Applications`. Run these commands in `discord/` to check compatibility and build the app.
 
 ```sh
-node phoenix.mjs silent-type
-node phoenix.mjs silent-type --output "$HOME/Applications/Discord Firebird.app"
+node phoenix.mjs
+node phoenix.mjs --output "$HOME/Applications/Discord Firebird.app"
 ```
 
-Use `--source "/path/to/Discord Development.app"` if you keep the original elsewhere. Choose an unused output path. Without `--output`, the patcher checks the selected mods without writing files.
+Use `--source "/path/to/Discord Development.app"` if you keep the original elsewhere. Reuse the same output path to replace an existing Discord Firebird build. The patcher verifies the new build before swapping the apps. It refuses to replace other apps or symbolic links. Without `--output`, the patcher checks the selected mods without writing files.
 
 Quit Discord Development or the previous SilentType copy before opening Discord Firebird. Both copies use the same bundle identifier and may share profile data. The local signature can affect Keychain access, permissions and notifications. To switch back, quit the copy and open the original.
+
+## Managing mods
+
+Open User Settings and choose Mods under Firebird. [Firebird](mods/sidebar.h) inserts the section into Phoenix's sidebar. The [controls](mods/page.h) use an AppKit view over the right pane. Select another settings item to leave Mods.
+
+Firebird includes Settings and every registered mod by default. SilentType starts enabled. To choose a different set of initially enabled mods, pass their IDs on the command line. Firebird saves your choices in the `app.firebird.mods` preferences domain across builds. Quit and reopen Firebird to apply them. Disabling a mod preserves its individual settings.
+
+SilentType has separate switches for local dots and outgoing notifications. Other people can see you type if you turn off outgoing suppression, even if you hide your local dots.
+
+Settings loads a signed native library that applies the selected patches in memory at startup. Use `--no-settings` to skip the manager and apply the selected mods with their default settings on disk. Without mod IDs, this applies SilentType.
 
 ## Testing
 
@@ -38,8 +48,28 @@ Run `node --test` in `discord/`. To check SilentType in Discord, open the member
 
 Add a JSON file in [mods](mods/) and register its filename without the extension in `build.mods` in [phoenix.mjs](phoenix.mjs). Each patch needs a file offset and equal-length hex strings in disk byte order. The [framework](framework.mjs) checks the expected bytes and rejects overlapping edits before changing the executable.
 
-Run `node phoenix.mjs --list` to list available mods. Pass multiple mod IDs separated by spaces to build them together.
+For optional switches, add a `settings` object like the one in [SilentType](mods/silent-type.json). Each key needs a `label` and a boolean `default`. Set `setting` on each patch that the switch controls. Patches without a key apply whenever the mod is enabled. Keep keys stable across builds so saved preferences still match. Settings validates all patches together, including disabled ones.
+
+For a dropdown, declare the choices and use `when` on each patch that depends on the dropdown. This example uses illustrative bytes.
+
+```json
+{
+  "name": "Example",
+  "settings": {
+    "mode": { "label": "Mode", "choices": ["Normal", "Quiet"], "default": "Normal" }
+  },
+  "patches": [
+    { "offset": 0, "before": "01", "after": "00", "setting": "mode", "when": "Quiet" }
+  ]
+}
+```
+
+Both `default` and `when` must match a choice. Firebird stores the selected string and falls back to the default if a later build removes it. All patches still need distinct byte ranges. Firebird supplies the master switch for every mod, including mods without settings.
+
+Run `node phoenix.mjs --list` to list available mods. Separate multiple mod IDs with spaces.
 
 ## Phoenix updates
 
-An update can remove the patches. On this build, SilentType returns at the start of the local typing function at `0xb9f9ae8`. At `0xb767264`, it jumps to cleanup at `0xb767614` before Phoenix builds the typing request. Check both code paths on each new build before updating the offsets, expected bytes, tests and executable hash.
+An update can remove the patches. The sidebar hook runs at `0x2e92bc` after Phoenix builds its list of user settings. Verify the list layout, the string constructor at `0x7c15118` and the list grow function at `0x2dcc00` before moving to another build. Check the right pane at the default zoom and after resizing the window.
+
+On this build, SilentType returns at the start of the local typing function at `0xb9f9ae8`. At `0xb767264`, it jumps to cleanup at `0xb767614` before Phoenix builds the typing request. Check both code paths on each new build before updating the offsets, expected bytes, tests and executable hash.

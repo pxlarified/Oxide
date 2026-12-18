@@ -1,0 +1,57 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export function settingsCatalog(available, selected) {
+  return Array.from(available, ([id, mod]) => {
+    const settings = mod.settings ?? {};
+    if (!/^[\w-]+$/.test(id) || typeof settings !== 'object' || Array.isArray(settings))
+      throw new Error(`Invalid settings for ${id}`);
+    for (const [key, option] of Object.entries(settings)) {
+      const choices = option?.choices;
+      const valid = choices === undefined ? typeof option?.default === 'boolean' :
+        Array.isArray(choices) && choices.length >= 2 && new Set(choices).size === choices.length &&
+        choices.every(value => typeof value === 'string' && value.trim()) && choices.includes(option.default);
+      if (!valid || !/^[\w-]+$/.test(key) || typeof option.label !== 'string' || !option.label.trim() ||
+          !mod.patches.some(patch => patch.setting === key))
+        throw new Error(`Invalid setting ${id}.${key}`);
+    }
+    const patches = mod.patches.map(({ offset, before, after, setting, when }) => {
+      if (setting !== undefined && (typeof setting !== 'string' || !Object.hasOwn(settings, setting)))
+        throw new Error(`Unknown setting ${id}.${setting}`);
+      const choices = setting && settings[setting].choices;
+      if (choices ? !choices.includes(when) : when !== undefined)
+        throw new Error(`Invalid condition for ${id}.${setting}`);
+      return { offset: Number(offset), before, after, setting, when };
+    });
+    return { id, name: mod.name, description: mod.description, enabled: selected.includes(id), settings, patches };
+  });
+}
+
+// The pinned arm64 executable has padding before its first section at 0x8200.
+export function loadSettings(binary) {
+  const path = Buffer.from('@executable_path/../Frameworks/Firebird.dylib\0');
+  const size = (24 + path.length + 7) & ~7;
+  const start = 32 + binary.readUInt32LE(20);
+  if (binary.readUInt32LE(0) !== 0xfeedfacf || start + size > 0x8200 ||
+      binary.subarray(start, start + size).some(Boolean))
+    throw new Error('No room for the Settings load command');
+  binary.writeUInt32LE(0xc, start); // LC_LOAD_DYLIB
+  binary.writeUInt32LE(size, start + 4);
+  binary.writeUInt32LE(24, start + 8);
+  path.copy(binary, start + 24);
+  binary.writeUInt32LE(binary.readUInt32LE(16) + 1, 16);
+  binary.writeUInt32LE(start + size - 32, 20);
+}
+
+export function installSettings(app, catalog) {
+  const dir = join(app, 'Contents/Frameworks');
+  mkdirSync(dir, { recursive: true });
+  const library = join(dir, 'Firebird.dylib');
+  execFileSync('/usr/bin/clang', ['-arch', 'arm64', '-dynamiclib', '-fobjc-arc', '-framework', 'AppKit',
+    '-DFIREBIRD_CATALOG="' + Buffer.from(JSON.stringify(catalog)).toString('base64') + '"',
+    '-install_name', '@rpath/Firebird.dylib', fileURLToPath(new URL('./mods/settings.m', import.meta.url)),
+    '-o', library], { stdio: 'inherit' });
+  execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', library]);
+}
