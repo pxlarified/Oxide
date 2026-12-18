@@ -11,7 +11,7 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 
-namespace Firebird
+namespace Oxide
 {
     class Option
     {
@@ -31,7 +31,7 @@ namespace Firebird
     class Settings
     {
         static readonly JavaScriptSerializer json = new JavaScriptSerializer();
-        static readonly string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".firebird");
+        static readonly string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".oxide");
         static readonly string file = Path.Combine(dir, "build.json");
         readonly Dictionary<string, object> build;
         readonly TextBlock notice;
@@ -196,7 +196,7 @@ namespace Firebird
             object old = Preferences[key];
             bool pending = build.ContainsKey("pending");
             try {
-                if (File.ReadAllText(file) != original) throw new IOException("Settings changed on disk. Reopen Firebird.");
+                if (File.ReadAllText(file) != original) throw new IOException("Settings changed on disk. Reopen Oxide.");
                 Preferences[key] = value;
                 if (mod.patches.Length > 0) build["pending"] = true;
                 string updated = json.Serialize(build);
@@ -209,7 +209,7 @@ namespace Firebird
                 notice.Text = error.Message;
                 return false;
             }
-            notice.Text = build.ContainsKey("pending") ? "Quit and reopen Discord Firebird to apply patch changes." : "";
+            notice.Text = build.ContainsKey("pending") ? "Quit and reopen Discord Oxide to apply patch changes." : "";
             if (Changed != null) Changed(mod.id);
             return true;
         }

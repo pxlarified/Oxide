@@ -1,8 +1,8 @@
 import AppKit
 
-// Map the graphite background to red. Keep the white glyph and its shading.
+// Tint the graphite background with oxidized copper. Keep Discord's white glyph and shading.
 func tint(_ value: Int) -> (UInt8, UInt8, UInt8) {
-    let stops = [(0, 0, 0, 0), (40, 211, 40, 52), (56, 242, 63, 73), (180, 180, 180, 180)]
+    let stops = [(0, 0, 0, 0), (40, 76, 148, 132), (56, 110, 197, 159), (180, 180, 180, 180)]
     for (a, b) in zip(stops, stops.dropFirst()) where value <= b.0 {
         func blend(_ x: Int, _ y: Int) -> UInt8 {
             UInt8(x + (y - x) * (value - a.0) / (b.0 - a.0))

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Point = System.Drawing.Point;
 
-namespace Firebird
+namespace Oxide
 {
     public sealed class VoiceClicks : Mod
     {
@@ -72,7 +72,7 @@ namespace Firebird
             window = client.Window;
             callback = HandleMouse;
             hook = SetWindowsHookEx(14, callback, GetModuleHandle(null), 0);
-            if (hook == IntPtr.Zero) throw new InvalidOperationException("Cannot monitor Firebird clicks.");
+            if (hook == IntPtr.Zero) throw new InvalidOperationException("Cannot monitor Oxide clicks.");
         }
 
         public override void Stop()

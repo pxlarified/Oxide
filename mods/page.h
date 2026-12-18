@@ -9,12 +9,12 @@ static BOOL reduceMotion(void) {
     return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
 }
 
-@interface FirebirdSwitch : NSButton
+@interface OxideSwitch : NSButton
 @property CALayer *track;
 @property CALayer *thumb;
 @property BOOL displayedOn;
 @end
-@implementation FirebirdSwitch
+@implementation OxideSwitch
 - (BOOL)wantsUpdateLayer { return YES; }
 
 // Phoenix mana-gpui switch.rs, build 101686. Travel and shape use separate timelines.
@@ -88,21 +88,21 @@ static BOOL reduceMotion(void) {
 }
 @end
 
-@interface FirebirdCanvas : NSView
+@interface OxideCanvas : NSView
 @end
-@implementation FirebirdCanvas
+@implementation OxideCanvas
 - (BOOL)isFlipped { return YES; }
 @end
 
-@interface FirebirdPage : FirebirdCanvas
+@interface OxidePage : OxideCanvas
 @property BOOL closing;
 @property NSScrollView *scroll;
-@property FirebirdCanvas *body;
+@property OxideCanvas *body;
 @property NSMutableArray<NSControl *> *controls;
 @property NSString *failure;
 @end
 
-@implementation FirebirdPage
+@implementation OxidePage
 - (BOOL)acceptsFirstResponder { return YES; }
 
 - (void)transitionVisible:(BOOL)visible {
@@ -150,7 +150,7 @@ static BOOL reduceMotion(void) {
         [popup sizeToFit];
         control = popup;
     } else {
-        FirebirdSwitch *button = [[FirebirdSwitch alloc] initWithFrame:NSMakeRect(0, 0, 52, 28)];
+        OxideSwitch *button = [[OxideSwitch alloc] initWithFrame:NSMakeRect(0, 0, 52, 28)];
         button.wantsLayer = YES;
         [button setButtonType:NSButtonTypePushOnPushOff];
         button.title = @"";
@@ -176,7 +176,7 @@ static BOOL reduceMotion(void) {
     self.scroll.hasVerticalScroller = YES;
     self.scroll.autohidesScrollers = YES;
     self.scroll.drawsBackground = NO;
-    self.body = [FirebirdCanvas new];
+    self.body = [OxideCanvas new];
     self.body.wantsLayer = YES;
     self.scroll.documentView = self.body;
     [self addSubview:self.scroll];
@@ -235,7 +235,7 @@ static BOOL reduceMotion(void) {
     for (NSView *child in self.body.subviews)
         if (![child isKindOfClass:NSControl.class] || ![self.controls containsObject:(NSControl *)child]) [child removeFromSuperview];
     CGFloat w = MIN(696, width - 48), x = floor((width - w) / 2);
-    CGFloat y = [self label:@"Firebird" x:x y:66 width:w size:24] + 30;
+    CGFloat y = [self label:@"Oxide" x:x y:66 width:w size:24] + 30;
     if (self.failure) y = [self label:self.failure x:x y:y width:w size:14] + 16;
     NSUInteger index = 0;
     for (NSDictionary *mod in mods) {
@@ -247,7 +247,7 @@ static BOOL reduceMotion(void) {
         y += 14;
         for (NSUInteger i = 0; i < [mod[@"settings"] count]; i++) {
             NSControl *option = self.controls[index++];
-            CGFloat padding = [option isKindOfClass:FirebirdSwitch.class] ? 2 : 0;
+            CGFloat padding = [option isKindOfClass:OxideSwitch.class] ? 2 : 0;
             CGFloat cw = NSWidth(option.frame);
             [option setFrameOrigin:NSMakePoint(x + w - cw + padding, y + 17 - padding)];
             CGFloat bottom = [self label:option.accessibilityLabel x:x y:y + 19
@@ -261,8 +261,8 @@ static BOOL reduceMotion(void) {
         [self.body addSubview:divider positioned:NSWindowBelow relativeTo:nil];
         y += 32;
     }
-#ifdef FIREBIRD_VERSION
-    y = [self label:@"Firebird v" FIREBIRD_VERSION @"  Quit and reopen Discord for changes to take effect." x:x y:y width:w size:14] + 40;
+#ifdef OXIDE_VERSION
+    y = [self label:@"Oxide v" OXIDE_VERSION @"  Quit and reopen Discord for changes to take effect." x:x y:y width:w size:14] + 40;
 #else
     y = [self label:@"Quit and reopen Discord for changes to take effect." x:x y:y width:w size:14] + 40;
 #endif

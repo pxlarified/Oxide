@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="copper" x2=".5" y2="1">
+      <stop stop-color="#6EC59F"/>
+      <stop offset=".55" stop-color="#51A48B"/>
+      <stop offset="1" stop-color="#3D7864"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#copper)" d="M60 132 C33 95 41 41 73 15 C76 66 142 71 164 119 C177 85 218 72 224 32 C249 108 208 192 134 239 C139 190 107 158 60 132Z
+    M108 234 C48 214 21 165 22 121 C38 154 109 162 108 234Z
+    M133 9 Q137 36 161 41 Q137 46 133 73 Q129 46 105 41 Q129 36 133 9Z"/>
+</svg>

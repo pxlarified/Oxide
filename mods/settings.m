@@ -48,8 +48,8 @@ static BOOL replaceBytes(uintptr_t offset, NSData *before, NSData *after) {
 
 #import "page.h"
 
-@interface FirebirdSettings : NSObject
-@property FirebirdPage *page;
+@interface OxideSettings : NSObject
+@property OxidePage *page;
 @property NSString *failure;
 @property id monitor;
 @property BOOL leaving;
@@ -79,12 +79,12 @@ static void refreshSidebar(NSWindow *window) {
         updateHover(target, window.mouseLocationOutsideOfEventStream);
         [target.layer setNeedsDisplay];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-            if (sidebarPending) NSLog(@"Firebird sidebar did not rebuild after changing settings.");
+            if (sidebarPending) NSLog(@"Oxide sidebar did not rebuild after changing settings.");
         });
     });
 }
 
-@implementation FirebirdSettings
+@implementation OxideSettings
 - (void)close {
     if (!self.page) return;
     [NSEvent removeMonitor:self.monitor];
@@ -118,7 +118,7 @@ static void refreshSidebar(NSWindow *window) {
     if (self.page) return;
     NSWindow *window = NSApp.keyWindow ?: NSApp.mainWindow;
     if (!window || window.attachedSheet) return;
-    self.page = [[FirebirdPage alloc] initWithFrame:window.contentView.bounds];
+    self.page = [[OxidePage alloc] initWithFrame:window.contentView.bounds];
     modsVisible = 1;
     refreshSidebar(window);
     self.page.failure = self.failure;
@@ -144,7 +144,7 @@ static void refreshSidebar(NSWindow *window) {
                     self.leaving = pressedOutside && outside;
                     pressedOutside = NO;
                     if (self.leaving) {
-                        FirebirdPage *page = self.page;
+                        OxidePage *page = self.page;
                         dispatch_async(dispatch_get_main_queue(), ^{
                             if (self.page == page && self.leaving) [self close];
                         });
@@ -159,13 +159,18 @@ static void refreshSidebar(NSWindow *window) {
 #import "sidebar.h"
 #import "vc-double-click.h"
 
-__attribute__((constructor)) static void startFirebird(void) {
+__attribute__((constructor)) static void startOxide(void) {
     @autoreleasepool {
-        preferences = [[NSUserDefaults alloc] initWithSuiteName:@"app.firebird.mods"];
-        NSData *catalog = [[NSData alloc] initWithBase64EncodedString:@FIREBIRD_CATALOG options:0];
+        NSString *domain = @"app.oxide.mods";
+        preferences = [[NSUserDefaults alloc] initWithSuiteName:domain];
+        if (![preferences persistentDomainForName:domain]) {
+            NSDictionary *previous = [preferences persistentDomainForName:@"app.firebird.mods"];
+            if (previous.count) [preferences setPersistentDomain:previous forName:domain];
+        }
+        NSData *catalog = [[NSData alloc] initWithBase64EncodedString:@OXIDE_CATALOG options:0];
         mods = [NSJSONSerialization JSONObjectWithData:catalog options:0 error:NULL];
-        manager = [FirebirdSettings new];
-        if (!installSidebar()) NSLog(@"Firebird could not install the Phoenix settings sidebar.");
+        manager = [OxideSettings new];
+        if (!installSidebar()) NSLog(@"Oxide could not install the Phoenix settings sidebar.");
         for (NSDictionary *mod in mods) {
             if (![valueFor(mod, nil) boolValue]) continue;
             for (NSDictionary *patch in mod[@"patches"]) {

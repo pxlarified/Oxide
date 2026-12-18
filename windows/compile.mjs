@@ -4,16 +4,17 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
+const icon = 'windows/oxide.ico';
 const views = ['windows/Settings.xaml'];
 const runtime = ['windows/Host.cs', 'windows/Settings.cs', 'windows/Theme.cs', 'windows/Mod.cs', ...views];
 
 export function assemblyVersion(version) {
   const match = /^(\d+)\.(\d+)\.(\d+)(?:-[\w.-]+)?$/.exec(version);
-  if (!match) throw new Error(`Invalid Firebird version: ${version}`);
+  if (!match) throw new Error(`Invalid Oxide version: ${version}`);
   return `${match[1]}.${match[2]}.${match[3]}.0`;
 }
 
-function compile(output, files, resources, icon, metadata) {
+function compile(output, files, resources, metadata) {
   const framework = join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319');
   const wpf = ['WindowsBase', 'PresentationCore', 'PresentationFramework', 'UIAutomationClient', 'UIAutomationTypes'];
   const sources = files.map(path => resolve(root, path));
@@ -21,12 +22,12 @@ function compile(output, files, resources, icon, metadata) {
   try {
     if (metadata?.version) {
       const numeric = assemblyVersion(metadata.version);
-      temp = mkdtempSync(join(tmpdir(), 'firebird-csc-'));
+      temp = mkdtempSync(join(tmpdir(), 'oxide-csc-'));
       const info = join(temp, 'AssemblyInfo.cs');
       writeFileSync(info, [
         'using System.Reflection;',
         `[assembly: AssemblyTitle(${JSON.stringify(metadata.title)})]`,
-        '[assembly: AssemblyProduct("Discord Firebird")]',
+        '[assembly: AssemblyProduct("Discord Oxide")]',
         `[assembly: AssemblyVersion(${JSON.stringify(numeric)})]`,
         `[assembly: AssemblyFileVersion(${JSON.stringify(numeric)})]`,
         `[assembly: AssemblyInformationalVersion(${JSON.stringify(metadata.version)})]`,
@@ -37,7 +38,7 @@ function compile(output, files, resources, icon, metadata) {
       '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/out:' + output,
       '/reference:System.Xaml.dll,System.Web.Extensions.dll,System.Windows.Forms.dll',
       ...wpf.map(name => '/reference:' + join(framework, 'WPF', name + '.dll')),
-      ...(icon ? ['/win32icon:' + icon] : []),
+      '/win32icon:' + join(root, icon),
       ...resources.map(path => '/resource:' + join(root, path) + ',' + path),
       ...sources,
     ], { cwd: root, windowsHide: true, stdio: 'inherit' });
@@ -46,21 +47,21 @@ function compile(output, files, resources, icon, metadata) {
   }
 }
 
-export function compileRuntime(app, dir, catalog, firebirdVersion) {
+export function compileRuntime(app, dir, catalog, oxideVersion) {
   const files = [...runtime, ...catalog.filter(mod => mod.runtime).map(mod => 'mods/' + (mod.file ?? mod.id) + '.cs')];
   if (process.platform === 'win32') {
-    compile(join(app, 'Discord Firebird.exe'), files.filter(file => file.endsWith('.cs')),
-      views, join(app, 'app.ico'), firebirdVersion ? { title: 'Discord Firebird', version: firebirdVersion } : undefined);
+    compile(join(app, 'Discord Oxide.exe'), files.filter(file => file.endsWith('.cs')),
+      views, oxideVersion ? { title: 'Discord Oxide', version: oxideVersion } : undefined);
     return;
   }
 
   // Keep cross-built Windows folders usable. Compile once on the destination.
-  for (const file of [...files, 'windows/compile.mjs']) {
+  for (const file of [...files, 'windows/compile.mjs', icon]) {
     mkdirSync(join(dir, file.split('/')[0]), { recursive: true });
     copyFileSync(join(root, file), join(dir, file));
   }
-  writeFileSync(join(app, 'Build Firebird.cmd'),
-    '@echo off\r\nnode "%~dp0.firebird\\windows\\compile.mjs" --runtime\r\nif errorlevel 1 pause\r\n');
+  writeFileSync(join(app, 'Build Oxide.cmd'),
+    '@echo off\r\nnode "%~dp0.oxide\\windows\\compile.mjs" --runtime\r\nif errorlevel 1 pause\r\n');
 }
 
 if (import.meta.main) {
@@ -68,12 +69,12 @@ if (import.meta.main) {
     const { default: build } = await import('../build.json', { with: { type: 'json' } });
     compileRuntime(resolve(root, '..'), root, build.catalog, build.version);
   } else {
-    const { firebirdVersion } = await import('../phoenix.mjs');
+    const { oxideVersion } = await import('../phoenix.mjs');
     const mods = readdirSync(join(root, 'mods')).filter(file => /\.(cs|json)$/.test(file));
-    compile(resolve(process.argv[2] ?? 'Firebird.exe'), ['windows/Installer.cs'], [
-      'windows/Installer.xaml', 'windows/firebird.ico', 'windows/compile.mjs', 'windows/install.mjs',
+    compile(resolve(process.argv[2] ?? 'Oxide.exe'), ['windows/Installer.cs'], [
+      'windows/Installer.xaml', icon, 'windows/compile.mjs', 'windows/install.mjs',
       'windows/sidebar.mjs', ...runtime, 'phoenix.mjs', 'framework.mjs', 'macos.mjs', 'settings.mjs',
       'windows.mjs', 'windows-settings.mjs', ...mods.map(file => 'mods/' + file),
-    ], join(root, 'windows/firebird.ico'), { title: 'Firebird Installer', version: firebirdVersion });
+    ], { title: 'Oxide Installer', version: oxideVersion });
   }
 }

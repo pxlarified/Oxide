@@ -15,7 +15,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace Firebird
+namespace Oxide
 {
     sealed class Pane : IDisposable
     {
@@ -32,7 +32,7 @@ namespace Firebird
             owner = parent;
             // Phoenix's GPU swap chain paints over child HWNDs. Owned popups follow
             // its stacking order and minimize with the client.
-            var options = new HwndSourceParameters("Firebird") {
+            var options = new HwndSourceParameters("Oxide") {
                 ParentWindow = parent, WindowStyle = unchecked((int)0x80000000), // WS_POPUP
                 ExtendedWindowStyle = 0x80 | (decoration ? 0x08000020 : 0),
                 UsesPerPixelOpacity = decoration,
@@ -86,9 +86,9 @@ namespace Firebird
             viewport = Rect.Empty;
         }
 
-        static Rect Measure(AutomationElement root, Rect anchor, bool firebird)
+        static Rect Measure(AutomationElement root, Rect anchor, bool oxide)
         {
-            if (!firebird) {
+            if (!oxide) {
                 var native = root.FindFirst(TreeScope.Descendants, panel);
                 return native == null ? Rect.Empty : native.Cached.BoundingRectangle;
             }
@@ -119,15 +119,15 @@ namespace Firebird
                 layout.InSettings = true;
                 var anchor = heading.Cached.BoundingRectangle;
                 if (anchor.IsEmpty) return;
-                bool firebird = heading.Cached.Name == "Firebird";
+                bool oxide = heading.Cached.Name == "Oxide";
                 if (viewport.IsEmpty || lastSize != client.Size || lastAnchor != anchor) {
-                    viewport = Measure(root, anchor, firebird);
+                    viewport = Measure(root, anchor, oxide);
                     viewport.Intersect(client);
                     if (!viewport.IsEmpty) viewport.Offset(-client.X, -client.Y);
                     lastSize = client.Size;
                     lastAnchor = anchor;
                 }
-                if (firebird) layout.Content = viewport;
+                if (oxide) layout.Content = viewport;
             }
         }
     }
@@ -381,13 +381,13 @@ namespace Firebird
         static void Main()
         {
             bool first;
-            using (var single = new Mutex(true, "Local\\DiscordFirebird", out first)) {
+            using (var single = new Mutex(true, "Local\\DiscordOxide", out first)) {
                 if (!first) return;
                 try {
                     var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                     using (var host = new Host()) app.Run();
                 } catch (Exception e) {
-                    MessageBox.Show(e.GetBaseException().Message, "Discord Firebird");
+                    MessageBox.Show(e.GetBaseException().Message, "Discord Oxide");
                 }
             }
         }

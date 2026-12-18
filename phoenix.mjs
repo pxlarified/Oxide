@@ -7,7 +7,7 @@ import { buildMacOS } from './macos.mjs';
 import { buildWindows, previousBuild, windowsSource } from './windows.mjs';
 import { sidebar } from './windows/sidebar.mjs';
 
-export const firebirdVersion = '0.1.0';
+export const oxideVersion = '0.1.0';
 export const version = '2.0.101686';
 const builds = {
   macos: {
@@ -65,7 +65,7 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
     allowPositionals: true,
   });
   if (values.version) {
-    console.log('Firebird', firebirdVersion, `(Phoenix ${version})`);
+    console.log('Oxide', oxideVersion, `(Phoenix ${version})`);
     return;
   }
   const platform = targetPlatform(values.platform);
@@ -84,7 +84,7 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
     settings ? mods : ['silent-type', 'stream-quality'];
   const catalog = settingsCatalog(available, selected);
   if (values.list) {
-    console.log('Firebird', firebirdVersion, 'Phoenix Development', version, platform);
+    console.log('Oxide', oxideVersion, 'Phoenix Development', version, platform);
     console.log('Settings is included by default. Use --no-settings for fixed patches.');
     for (const mod of catalog) console.log(mod.id, mod.name, mod.description);
     return;
@@ -95,7 +95,7 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
     const mod = catalog.find(entry => entry.id === id || entry.file === id);
     if (!mod) throw new Error(`Unknown mod ${id}`);
     if (!settings && mod.runtime)
-      throw new Error(`${id} requires the Firebird runtime. Remove --no-settings.`);
+      throw new Error(`${id} requires the Oxide runtime. Remove --no-settings.`);
   }
   const windows = platform === 'windows';
   const source = realpathSync(values.source ?? (windows ? windowsSource(version) : '/Applications/Discord Development.app'));
@@ -112,7 +112,7 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
   const binary = readFileSync(join(source, build.executable));
   if (update) {
     if (!windows || !settings || source !== resolve(values.output) || !lstatSync(values.output).isDirectory())
-      throw new Error('Choose the existing Firebird installation.');
+      throw new Error('Choose the existing Oxide installation.');
     previousBuild(source);
     restoreMods(binary, [sidebar, ...catalog]);
   }
@@ -125,7 +125,7 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
 
   const destination = update ? { output: source, existing: true } : checkOutput(source, values.output, platform);
   const install = windows ? buildWindows : buildMacOS;
-  install({ source, ...destination, ...build, binary, edits, catalog, settings, firebirdVersion, phoenixVersion: version });
+  install({ source, ...destination, ...build, binary, edits, catalog, settings, oxideVersion, phoenixVersion: version });
 }
 
 if (import.meta.main) {
