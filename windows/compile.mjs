@@ -36,7 +36,7 @@ function compile(output, files, resources, metadata) {
     }
     execFileSync(join(framework, 'csc.exe'), [
       '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/out:' + output,
-      '/reference:System.Xaml.dll,System.Web.Extensions.dll,System.Windows.Forms.dll',
+      '/reference:System.Xaml.dll,System.Web.Extensions.dll',
       ...wpf.map(name => '/reference:' + join(framework, 'WPF', name + '.dll')),
       '/win32icon:' + join(root, icon),
       ...resources.map(path => '/resource:' + join(root, path) + ',' + path),
@@ -71,7 +71,7 @@ if (import.meta.main) {
   } else {
     const { oxideVersion } = await import('../version.mjs');
     const mods = readdirSync(join(root, 'mods')).filter(file => /\.(cs|json)$/.test(file));
-    compile(resolve(process.argv[2] ?? 'Oxide.exe'), ['windows/Installer.cs'], [
+    compile(resolve(process.argv[2] ?? 'Oxide.exe'), ['windows/Installer.cs', 'windows/FolderPicker.cs'], [
       'windows/Installer.xaml', icon, 'windows/compile.mjs', 'windows/install.mjs',
       'windows/sidebar.mjs', ...runtime, 'project.properties', 'version.mjs',
       'phoenix.mjs', 'framework.mjs', 'macos.mjs', 'settings.mjs',
