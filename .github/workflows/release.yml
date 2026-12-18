@@ -1,6 +1,7 @@
 name: Release Oxide
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: [project.properties]
@@ -14,6 +15,7 @@ permissions:
 
 jobs:
   version:
+    if: github.ref == 'refs/heads/main'
     outputs:
       version: ${{ steps.bump.outputs.version }}
     runs-on: windows-latest
@@ -33,6 +35,11 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            # Retry the latest bump with fixes committed since the failed build.
+            $env:BEFORE = git log -1 --skip=1 --format=%H -- project.properties
+            if (!$env:BEFORE) { return }
+          }
           if (!(git ls-tree --name-only $env:BEFORE -- project.properties)) { return }
           $previous, $version = git show "${env:BEFORE}:project.properties" | node --input-type=module -e "
             import { readVersion, oxideVersion } from './version.mjs';

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { installerFiles, nodeLicense } from '../package.mjs';
 import { compileSettings, modCatalog } from '../settings.mjs';
 import { oxideVersion } from '../version.mjs';
@@ -48,8 +49,19 @@ try {
   run('plutil', '-convert', 'xml1', plist);
   run('codesign', '--force', '--sign', '-', app);
   run('codesign', '--verify', '--strict', '--deep', app);
-  run('hdiutil', 'create', '-quiet', '-ov', '-format', 'UDZO', '-volname', 'Oxide',
-    '-srcfolder', volume, resolve(process.argv[2] ?? 'Oxide.dmg'));
+  const output = resolve(process.argv[2] ?? 'Oxide.dmg');
+  // macOS runners can briefly hold the disk image busy during creation.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      run('hdiutil', 'create', '-ov', '-format', 'UDZO', '-volname', 'Oxide',
+        '-srcfolder', volume, output);
+      break;
+    } catch (error) {
+      if (!error.status || attempt >= 3) throw error;
+      console.warn(`Retrying DMG creation in ${attempt * 2}s...`);
+      await delay(attempt * 2000);
+    }
+  }
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
