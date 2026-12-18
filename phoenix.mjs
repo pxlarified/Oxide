@@ -6,8 +6,9 @@ import { loadSettings, settingsCatalog } from './settings.mjs';
 import { buildMacOS } from './macos.mjs';
 import { buildWindows, previousBuild, windowsSource } from './windows.mjs';
 import { sidebar } from './windows/sidebar.mjs';
+import { oxideVersion } from './version.mjs';
 
-export const oxideVersion = '0.1.0';
+export { oxideVersion };
 export const version = '2.0.101686';
 const builds = {
   macos: {
