@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const icon = 'windows/oxide.ico';
+const installerIcon = 'windows/oxide.ico';
 const views = ['windows/Settings.xaml'];
 const runtime = ['windows/Host.cs', 'windows/Settings.cs', 'windows/Theme.cs', 'windows/Mod.cs', ...views];
 
@@ -20,7 +20,7 @@ function compile(output, files, resources, metadata, binaries = {}) {
   const sources = files.map(path => resolve(root, path));
   let temp;
   try {
-    if (metadata?.version) {
+    if (metadata.version) {
       const numeric = assemblyVersion(metadata.version);
       temp = mkdtempSync(join(tmpdir(), 'oxide-csc-'));
       const info = join(temp, 'AssemblyInfo.cs');
@@ -38,7 +38,7 @@ function compile(output, files, resources, metadata, binaries = {}) {
       '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/out:' + output,
       '/reference:System.Xaml.dll,System.Web.Extensions.dll',
       ...wpf.map(name => '/reference:' + join(framework, 'WPF', name + '.dll')),
-      '/win32icon:' + join(root, icon),
+      '/win32icon:' + metadata.icon,
       ...resources.map(path => '/resource:' + join(root, path) + ',' + path),
       ...Object.entries(binaries).map(([name, file]) => '/resource:' + file + ',' + name),
       ...sources,
@@ -48,16 +48,16 @@ function compile(output, files, resources, metadata, binaries = {}) {
   }
 }
 
-export function compileRuntime(app, dir, catalog, oxideVersion) {
+export function compileRuntime(app, dir, catalog, oxideVersion, icon = join(app, 'app.ico')) {
   const files = [...runtime, ...catalog.filter(mod => mod.runtime).map(mod => 'mods/' + (mod.file ?? mod.id) + '.cs')];
   if (process.platform === 'win32') {
     compile(join(app, 'Discord Oxide.exe'), files.filter(file => file.endsWith('.cs')),
-      views, oxideVersion ? { title: 'Discord Oxide', version: oxideVersion } : undefined);
+      views, { title: 'Discord Oxide', version: oxideVersion, icon });
     return;
   }
 
   // Keep cross-built Windows folders usable. Compile once on the destination.
-  for (const file of [...files, 'windows/compile.mjs', icon]) {
+  for (const file of [...files, 'windows/compile.mjs']) {
     mkdirSync(join(dir, file.split('/')[0]), { recursive: true });
     copyFileSync(join(root, file), join(dir, file));
   }
@@ -77,10 +77,10 @@ if (import.meta.main) {
     const { installerFiles, nodeLicense } = await import('../package.mjs');
     const temp = mkdtempSync(join(tmpdir(), 'oxide-runtime-'));
     try {
-      compileRuntime(temp, temp, modCatalog('windows'), oxideVersion);
+      compileRuntime(temp, temp, modCatalog('windows'), oxideVersion, join(root, 'windows/discord.ico'));
       compile(resolve(process.argv[2] ?? 'Oxide.exe'), ['windows/Installer.cs', 'windows/FolderPicker.cs'], [
-        'windows/Installer.xaml', icon, 'windows-settings.mjs', ...installerFiles('windows'),
-      ], { title: 'Oxide Installer', version: oxideVersion }, {
+        'windows/Installer.xaml', installerIcon, 'windows-settings.mjs', ...installerFiles('windows'),
+      ], { title: 'Oxide Installer', version: oxideVersion, icon: join(root, installerIcon) }, {
         'Discord Oxide.exe': join(temp, 'Discord Oxide.exe'),
         'node.exe': process.execPath,
         'NODE-LICENSE': nodeLicense(),

@@ -15,24 +15,46 @@
 
 ## Getting started
 
-Quit Discord before installing or updating. On Windows, quit it from the system tray.
+The installer has the green Oxide icon. It patches a separate copy of Discord Phoenix Development 2.0.101686. The installed app uses the standard Discord icon.
+
+Quit Discord before you start. On Windows, right-click the tray icon and choose **Quit Discord**. Download and open the installer for your platform.
 
 | Platform | Download | Open |
 | --- | --- | --- |
 | Windows x64 | [Oxide.exe](https://github.com/pxlarified/Oxide/releases/latest/download/Oxide.exe) | Run the installer. |
 | macOS on Apple Silicon | [Oxide.dmg](https://github.com/pxlarified/Oxide/releases/latest/download/Oxide.dmg) | Open the disk image and double-click **Oxide Installer**. |
 
-Select **Install**. Oxide downloads and verifies Discord Phoenix Development 2.0.101686 and installs a separate copy. Both installers include Node.js and the compiled mod runtime. The Mac installer uses a local signature and lacks Apple notarization. macOS may block it on first open.
+Both installers include Node.js and the mod runtime. macOS may block the locally signed installer on first open because it lacks Apple notarization.
 
-Select **Launch Discord** and open **User Settings**. On Windows, choose **Oxide** below Notifications. On macOS, choose **Mods** under **Oxide**.
+### Install with Nitro access
+
+If your Discord account has Phoenix access through Nitro, use the built-in download.
+
+1. Under **Phoenix source**, leave **Download from Discord** selected. If you picked a local source, click **Reset**.
+2. Click **Install**. Oxide downloads Phoenix, verifies the package and applies the mods.
+3. Click **Launch Discord** and sign in with the account that has Phoenix access.
+
+### Install from a local build
+
+If you use a local [DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher) build, start with its desktop output for Phoenix 2.0.101686.
+
+1. Extract the build if it's zipped. Keep the files together in a folder outside the Oxide installation.
+2. Under **Phoenix source**, click **Browse**.
+   - On Windows, select the folder containing both `DiscordDevelopment.exe` and `discord-packaging.json`.
+   - On macOS, select `Discord Development.app` inside the output folder.
+3. Check that **Local installation** shows the correct path. Click **Install**, then **Launch Discord**.
+
+Oxide checks the executable against supported builds. A different Phoenix version or patch configuration can fail this check.
+
+### Open Discord Oxide
+
+In **User Settings**, choose **Oxide** below Notifications on Windows or **Mods** under **Oxide** on macOS.
 
 To launch Oxide later, open `%LOCALAPPDATA%\Discord Oxide\Discord Oxide.exe` on Windows or `~/Applications/Discord Oxide.app` on macOS. On Mac, quit Discord Development before opening Oxide. The apps share a bundle identifier and may share profile data.
 
 ### Updating or removing Oxide
 
-Run the latest installer and select **Update to v…** or **Repair / update**. Both keep your mod preferences. Windows reuses a compatible Oxide installation. The Mac installer downloads a fresh Phoenix app.
-
-Use **Browse** to select an extracted Phoenix folder on Windows or the original Discord Development app on macOS. **Reset** restores the default source.
+Quit Discord and run the latest installer. Windows reuses a compatible Oxide installation. On macOS, use **Browse** again for a local build or leave **Download from Discord** selected for a fresh download. Select **Update to v…** or **Repair / update** to keep your mod preferences.
 
 **Uninstall** asks for confirmation before removing the Oxide copy. Windows removes the preferences stored inside the installation. macOS keeps your preferences in `app.oxide.mods`.
 

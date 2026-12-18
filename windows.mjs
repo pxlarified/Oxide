@@ -61,7 +61,7 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
   const app = join(temp, appName);
   const backup = join(temp, 'previous');
   try {
-    const generated = new Set([executable, '.oxide', 'Discord Oxide.exe',
+    const generated = new Set([executable, 'app.ico', '.oxide', 'Discord Oxide.exe',
       'Oxide.cmd', 'Oxide Settings.cmd', 'Build Oxide.cmd'].map(file => join(source, file)));
     cpSync(source, app, {
       recursive: true,
@@ -70,6 +70,7 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
         return !generated.has(path);
       },
     });
+    copyFileSync(join(import.meta.dirname, 'windows/discord.ico'), join(app, 'app.ico'));
     const dir = join(app, '.oxide');
     mkdirSync(dir);
     writeFileSync(join(dir, 'build.json'), JSON.stringify(build));

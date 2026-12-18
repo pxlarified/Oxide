@@ -8,6 +8,7 @@ export function installerFiles(platform) {
   return [
     'install.mjs', 'project.properties', 'version.mjs', 'phoenix.mjs', 'framework.mjs',
     'settings.mjs', 'macos.mjs', 'windows.mjs', 'windows/compile.mjs', 'windows/sidebar.mjs',
+    platform === 'windows' ? 'windows/discord.ico' : 'macos/Discord.icns',
     ...catalog.map(mod => 'mods/' + mod.file + '.json'),
   ];
 }
