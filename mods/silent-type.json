@@ -6,6 +6,36 @@
     "local": { "label": "Hide my typing dots in the member list", "default": true },
     "outgoing": { "label": "Suppress outgoing typing notifications", "default": true }
   },
+  "alternatePatches": {
+    "macos": [
+      {
+        "setting": "outgoing",
+        "offset": "0xbb2e880",
+        "before": "b61d0036",
+        "after": "ed000014"
+      },
+      {
+        "setting": "local",
+        "offset": "0xbdccd60",
+        "before": "fc6fbaa9fa6701a9f85f02a9f65703a9",
+        "after": "c0035fd6fa6701a9f85f02a9f65703a9"
+      }
+    ],
+    "windows": [
+      {
+        "setting": "outgoing",
+        "offset": "0xcb55dbf",
+        "before": "0f84a1070000",
+        "after": "90e9a1070000"
+      },
+      {
+        "setting": "local",
+        "offset": "0xcf637c0",
+        "before": "5541574156415541545657534881ecd8030000",
+        "after": "c341574156415541545657534881ecd8030000"
+      }
+    ]
+  },
   "patches": {
     "macos": [
       {

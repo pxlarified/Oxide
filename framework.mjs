@@ -13,7 +13,7 @@ export function restoreMods(binary, catalog) {
 
 export function matchesPatches(binary, mod) {
   return mod.patches.every(({ offset, before }) =>
-    binary.subarray(offset, offset + before.length / 2).equals(Buffer.from(before, 'hex')));
+    binary.subarray(Number(offset), Number(offset) + before.length / 2).equals(Buffer.from(before, 'hex')));
 }
 
 export function applyMods(binary, build, mods, { validateOnly = false } = {}) {

@@ -4,9 +4,9 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { parseArgs } from 'node:util';
 import { applyMods, enabledMods, matchesPatches, restoreMods } from './framework.mjs';
 import { loadSettings, modCatalog } from './settings.mjs';
-import { buildMacOS, macSidebar } from './macos.mjs';
+import { buildMacOS, macSidebars } from './macos.mjs';
 import { buildWindows, previousBuild, windowsSource, windowsVersion } from './windows.mjs';
-import { sidebar, withSidebar } from './windows/sidebar.mjs';
+import { windowsSidebars, withSidebar } from './windows/sidebar.mjs';
 import { oxideVersion } from './version.mjs';
 
 export { oxideVersion };
@@ -74,8 +74,8 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
   }
   const platform = targetPlatform(values.platform);
   const settings = !values['no-settings'];
-  const catalog = modCatalog(platform, positionals, settings);
   if (values.list) {
+    const catalog = modCatalog(platform, positionals, settings);
     console.log('Oxide', oxideVersion, 'Phoenix Development', platform);
     console.log('Settings is included by default. Use --no-settings for fixed patches.');
     for (const mod of catalog) console.log(mod.id, mod.name, mod.description);
@@ -83,13 +83,6 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
   }
   if (!settings && positionals.includes('settings'))
     throw new Error('Cannot combine settings with --no-settings.');
-  for (const id of positionals) {
-    if (id === 'settings') continue;
-    const mod = catalog.find(entry => entry.id === id || entry.file === id);
-    if (!mod) throw new Error(`Unknown mod ${id}`);
-    if (!settings && mod.runtime)
-      throw new Error(`${id} requires the Oxide runtime. Remove --no-settings.`);
-  }
   const windows = platform === 'windows';
   const source = realpathSync(values.source ?? (windows ? windowsSource() : '/Applications/Discord Development.app'));
   const build = readSource(source, windows);
@@ -100,7 +93,15 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
     if (!windows || !settings || source !== resolve(values.output) || !lstatSync(values.output).isDirectory())
       throw new Error('Choose the existing Oxide installation.');
     previous = previousBuild(source);
-    restoreMods(binary, withSidebar(previous, previous.catalog ?? catalog));
+    restoreMods(binary, withSidebar(previous, previous.catalog ?? modCatalog(platform)));
+  }
+  const catalog = modCatalog(platform, positionals, settings, binary);
+  for (const id of positionals) {
+    if (id === 'settings') continue;
+    const mod = catalog.find(entry => entry.id === id || entry.file === id);
+    if (!mod) throw new Error(`Unknown mod ${id}`);
+    if (!settings && mod.runtime)
+      throw new Error(`${id} requires the Oxide runtime. Remove --no-settings.`);
   }
   const skipped = [];
   function compatible(mod) {
@@ -110,8 +111,11 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
   }
   const available = settings ? catalog.filter(compatible) : catalog;
   const patches = settings ? available.filter(mod => mod.patches.length || !mod.runtime) : enabledMods(catalog);
-  build.sidebar = settings && compatible(windows ? sidebar : macSidebar);
-  if (windows && build.sidebar) patches.unshift(sidebar);
+  const layouts = windows ? windowsSidebars : macSidebars;
+  const sidebar = settings && layouts.find(layout => matchesPatches(binary, layout));
+  build.sidebar = sidebar?.layout ?? false;
+  if (settings && !sidebar) skipped.push('Oxide settings');
+  if (windows && sidebar) patches.unshift(sidebar);
   if (windows && values.output !== undefined) build.sha256 = hash('sha256', binary);
   const edits = applyMods(binary, previous, patches, { validateOnly: settings });
   if (settings && !windows) loadSettings(binary);

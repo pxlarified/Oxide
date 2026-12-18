@@ -1,14 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { matchesPatches } from './framework.mjs';
 
-export function modCatalog(platform, positionals = [], settings = true) {
+export function modCatalog(platform, positionals = [], settings = true, binary) {
   const mods = ['silent-type', 'stream-quality', 'vc-double-click'];
   if (platform === 'windows') mods.push('platform-indicator');
   const available = new Map();
   for (const file of mods) {
     const mod = JSON.parse(readFileSync(new URL('./mods/' + file + '.json', import.meta.url), 'utf8'));
-    const patches = mod.patches[platform];
+    const alternate = mod.alternatePatches?.[platform];
+    const patches = binary && alternate && matchesPatches(binary, { patches: alternate }) ?
+      alternate : mod.patches[platform];
     if (!patches) throw new Error(`Missing ${platform} patches for ${file}`);
     available.set(file, { ...mod, patches });
   }

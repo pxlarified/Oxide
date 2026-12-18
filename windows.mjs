@@ -63,9 +63,8 @@ function legacyPreferences(output) {
 
 export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, sidebar, settings, bundled, oxideVersion, phoenixVersion }) {
   const previous = existing && previousBuild(output);
-  const build = { name: appName, version: oxideVersion, phoenix: phoenixVersion, executable, sha256, sidebar };
+  const build = { name: appName, version: oxideVersion, phoenix: phoenixVersion, executable, sha256, sidebar, catalog };
   if (settings) {
-    build.catalog = catalog;
     const saved = existing ? previous.preferences : legacyPreferences(output);
     build.preferences = { ...saved, ...modPreferences(catalog, saved) };
     applyMods(binary, build, withSidebar(build, enabledMods(catalog, build.preferences)));

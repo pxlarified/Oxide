@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { applyMods, enabledMods, matchesPatches, modPreferences } from './framework.mjs';
+import { withSidebar } from './windows/sidebar.mjs';
 import { oxideVersion, targetPlatform } from './phoenix.mjs';
 import { installerState } from './install.mjs';
 import { assemblyVersion } from './windows/compile.mjs';
@@ -62,33 +63,38 @@ test('platform selection accepts Node host names and explicit targets', () => {
   assert.throws(() => targetPlatform('linux'), /--platform/);
 });
 
-test('SilentType changes TBZ W22, bit 0 to B with the same cleanup destination', () => {
-  const { offset, before, after } = silentType.patches.macos.find(patch => patch.offset === '0xb767264');
-  const original = Buffer.from(before, 'hex').readUInt32LE();
-  const patched = Buffer.from(after, 'hex').readUInt32LE();
-  assert.equal(original & 0xfff8001f, 0x36000016);
-  assert.equal(patched >>> 26, 0b000101);
-  const target = Number(offset) + ((original << 13) >> 18) * 4;
-  assert.equal(target, 0xb767614);
-  assert.equal(Number(offset) + ((patched << 6) >> 6) * 4, target);
-});
+for (const [layout, patches, macCleanup, windowsCleanup] of [
+  ['101686', silentType.patches, 0xb767614, 0xd27fa09],
+  ['101991', silentType.alternatePatches, 0xbb2ec34, 0xcb56566],
+]) {
+  test(`macOS SilentType jumps to the original cleanup on ${layout}`, () => {
+    const { offset, before, after } = patches.macos.find(patch => patch.setting === 'outgoing');
+    const original = Buffer.from(before, 'hex').readUInt32LE();
+    const patched = Buffer.from(after, 'hex').readUInt32LE();
+    assert.equal(original & 0xfff8001f, 0x36000016);
+    assert.equal(patched >>> 26, 0b000101);
+    const target = Number(offset) + ((original << 13) >> 18) * 4;
+    assert.equal(target, macCleanup);
+    assert.equal(Number(offset) + ((patched << 6) >> 6) * 4, target);
+  });
 
-test('Windows SilentType jumps to the original cleanup and respects saved switches', () => {
-  const mod = { ...silentType, patches: silentType.patches.windows };
-  const catalog = settingsCatalog(new Map([['silent-type', mod]]), ['silent-type']);
-  const saved = modPreferences(catalog, { 'silent-type.local': false });
-  const [enabled] = enabledMods(catalog, saved);
-  assert.equal(enabled.patches.length, 1);
-  const [{ offset, before, after }] = enabled.patches;
-  const original = Buffer.from(before, 'hex');
-  const patched = Buffer.from(after, 'hex');
-  assert.equal(original.readUInt16BE(), 0x0f84); // JE rel32
-  assert.equal(patched.readUInt16BE(), 0x90e9); // NOP, JMP rel32
-  const target = offset + original.length + original.readInt32LE(2);
-  assert.equal(target, 0xd27fa09);
-  assert.equal(offset + patched.length + patched.readInt32LE(2), target);
-  assert.deepEqual(enabledMods(catalog, { ...saved, silentType: false }), []);
-});
+  test(`Windows SilentType jumps to the original cleanup and respects saved switches on ${layout}`, () => {
+    const mod = { ...silentType, patches: patches.windows };
+    const catalog = settingsCatalog(new Map([['silent-type', mod]]), ['silent-type']);
+    const saved = modPreferences(catalog, { 'silent-type.local': false });
+    const [enabled] = enabledMods(catalog, saved);
+    assert.equal(enabled.patches.length, 1);
+    const [{ offset, before, after }] = enabled.patches;
+    const original = Buffer.from(before, 'hex');
+    const patched = Buffer.from(after, 'hex');
+    assert.equal(original.readUInt16BE(), 0x0f84); // JE rel32
+    assert.equal(patched.readUInt16BE(), 0x90e9); // NOP, JMP rel32
+    const target = offset + original.length + original.readInt32LE(2);
+    assert.equal(target, windowsCleanup);
+    assert.equal(offset + patched.length + patched.readInt32LE(2), target);
+    assert.deepEqual(enabledMods(catalog, { ...saved, silentType: false }), []);
+  });
+}
 
 test('StreamQuality makes the stream quality checks return true on both platforms', () => {
   assert.equal(streamQuality.patches.windows.length, 2);
@@ -142,16 +148,22 @@ test('Oxide version converts to a four-part Windows assembly version', () => {
   assert.throws(() => assemblyVersion('invalid'), /Invalid Oxide version/);
 });
 
-test('a changed patch site skips the entire mod but keeps compatible and runtime mods', () => {
+test('a patch layout must match every site, including hex offsets from manifests', () => {
   const binary = Buffer.from('001122', 'hex');
-  const first = { offset: 0, before: '00', after: 'ff' };
-  const available = [
-    { name: 'Moved', patches: [first, { offset: 2, before: '33', after: '44' }] },
-    { name: 'Compatible', patches: [first] },
-    { name: 'Runtime', patches: [], runtime: true },
-  ].filter(mod => matchesPatches(binary, mod));
-  assert.deepEqual(available.map(mod => mod.name), ['Compatible', 'Runtime']);
-  assert.equal(binary.toString('hex'), '001122');
+  const patches = [{ offset: '0x1', before: '11' }, { offset: '0x2', before: '22' }];
+  assert.equal(matchesPatches(binary, { patches }), true);
+  binary[2] = 0x33;
+  assert.equal(matchesPatches(binary, { patches }), false);
+});
+
+test('Windows repairs use the installed sidebar even when the reported Phoenix version differs', () => {
+  assert.equal(withSidebar({}, [])[0].layout, '101686');
+  assert.equal(withSidebar({ sidebar: true }, [])[0].layout, '101686');
+  assert.deepEqual(withSidebar({ sidebar: false }, []), []);
+  const [sidebar] = withSidebar({ sidebar: '101991', phoenix: '2.0.101992' }, []);
+  const [slice, pointer] = sidebar.patches;
+  assert.equal(Buffer.from(pointer.after, 'hex').readBigUInt64LE(), BigInt(0x140000000 + 0xc00 + slice.offset));
+  assert.throws(() => withSidebar({ sidebar: 'unknown' }, []), /Unknown installed/);
 });
 
 test('installers reject unrelated folders and reuse Windows copies across Phoenix versions', t => {

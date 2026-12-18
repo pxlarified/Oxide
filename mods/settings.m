@@ -169,7 +169,8 @@ __attribute__((constructor)) static void startOxide(void) {
         }
         mods = [NSBundle.mainBundle objectForInfoDictionaryKey:@"OxideMods"];
         manager = [OxideSettings new];
-        if ([[NSBundle.mainBundle objectForInfoDictionaryKey:@"OxideSidebar"] boolValue] && !installSidebar())
+        NSString *layout = [NSBundle.mainBundle objectForInfoDictionaryKey:@"OxideSidebar"];
+        if (layout.length && !installSidebar(layout))
             NSLog(@"Oxide could not install the Phoenix settings sidebar.");
         for (NSDictionary *mod in mods) {
             if (![valueFor(mod, nil) boolValue]) continue;

@@ -6,15 +6,23 @@ import { compileSettings } from './settings.mjs';
 const appName = 'Discord Oxide';
 
 // Preflight both hooks and the two helpers used by mods/sidebar.h together.
-export const macSidebar = {
-  name: 'Oxide settings',
+export const macSidebars = [{
+  layout: '101991',
+  patches: [
+    { offset: 0x24d648, before: 'fd7bbfa9fd030091010040f9220080520301805204158052' },
+    { offset: 0x7c1669c, before: '744ebf14' },
+    { offset: 0x2567c8, before: '171c0012f37f5539ff02136be2179f1a' },
+    { offset: 0x2583f0, before: 'e8e306910009c03de097843de8f740f9' },
+  ],
+}, {
+  layout: '101686',
   patches: [
     { offset: 0x2dcc00, before: 'fd7bbfa9fd030091' },
     { offset: 0x7c15118, before: '51a1b214' },
     { offset: 0x2e7574, before: '1c1c0012f33f55399f03136be2179f1a' },
     { offset: 0x2e92bc, before: 'e8a306910009c03de0db813de8ef40f9' },
   ],
-};
+}];
 
 export function previousMacBuild(output) {
   const plist = join(output, 'Contents/Info.plist');
@@ -47,7 +55,7 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
     if (settings) {
       // The bundled library is compiled before we know which Phoenix build the user selected.
       execFileSync('/usr/bin/plutil', ['-replace', 'OxideMods', '-json', JSON.stringify(catalog), plist]);
-      execFileSync('/usr/bin/plutil', ['-replace', 'OxideSidebar', '-bool', String(sidebar), plist]);
+      execFileSync('/usr/bin/plutil', ['-replace', 'OxideSidebar', '-string', sidebar || '', plist]);
       const dir = join(app, 'Contents/Frameworks');
       mkdirSync(dir, { recursive: true });
       const library = join(dir, 'Oxide.dylib');
