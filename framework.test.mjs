@@ -96,20 +96,27 @@ for (const [layout, patches, macCleanup, windowsCleanup] of [
   });
 }
 
-test('StreamQuality makes the stream quality checks return true on both platforms', () => {
-  assert.equal(streamQuality.patches.windows.length, 2);
-  for (const patch of streamQuality.patches.windows) {
-    assert.equal(patch.before.length, 6);
-    assert.equal(patch.after, 'b001c3');
-  }
-  assert.equal(streamQuality.patches.macos.length, 2);
-  for (const patch of streamQuality.patches.macos) {
-    const after = Buffer.from(patch.after, 'hex');
-    assert.equal(after.length, 8);
-    assert.equal(after.readUInt32LE(0), 0x52800020);
-    assert.equal(after.readUInt32LE(4), 0xd65f03c0);
-  }
-});
+for (const [layout, patches] of [
+  ['101686', streamQuality.patches],
+  ['101991', streamQuality.alternatePatches],
+]) {
+  test(`StreamQuality makes the stream quality checks return true on both platforms on ${layout}`, () => {
+    assert.equal(patches.windows.length, 2);
+    for (const patch of patches.windows) {
+      assert.equal(patch.after.length, patch.before.length);
+      assert.ok(patch.after.startsWith('b001c3'));
+      assert.equal(patch.after.slice(6), patch.before.slice(6));
+    }
+    assert.equal(patches.macos.length, 2);
+    for (const patch of patches.macos) {
+      assert.equal(patch.after.length, patch.before.length);
+      const after = Buffer.from(patch.after, 'hex');
+      assert.equal(after.readUInt32LE(0), 0x52800020);
+      assert.equal(after.readUInt32LE(4), 0xd65f03c0);
+      assert.equal(patch.after.slice(16), patch.before.slice(16));
+    }
+  });
+}
 
 test('Settings validates disabled mods without baking their patches into the executable', () => {
   const binary = Buffer.from('0011', 'hex');

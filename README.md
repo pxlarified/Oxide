@@ -196,7 +196,7 @@ Both `default` and `when` must match a choice. Oxide stores the selected string 
 
 ### Phoenix updates
 
-Oxide checks the expected bytes for Silent type and the settings sidebar on Windows and macOS. Phoenix 2.0.101991 uses a second layout for both. Windows records the matching sidebar layout so repairs and the settings editor can reverse the edits. The macOS runtime uses the layout to select the correct stack offsets and selection register. Stream quality's patch fails verification on 2.0.101991 even with its switch on.
+Oxide checks the expected bytes for Silent type, Stream quality and the settings sidebar on Windows and macOS. Phoenix 2.0.101991 uses a second layout for all three. Windows records the matching sidebar layout so repairs and the settings editor can reverse the edits. The macOS runtime uses the layout to select the correct stack offsets and selection register.
 
 The offsets below describe Phoenix 2.0.101686. On Windows, SilentType returns at the local typing function at file offset `0xd68dd30`. At `0xd27f26f`, it jumps to cleanup at `0xd27fa09` before Phoenix builds the typing request.
 

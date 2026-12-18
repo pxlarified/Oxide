@@ -2,6 +2,32 @@
   "id": "streamQuality",
   "name": "Stream quality",
   "description": "Allow streaming in Nitro quality and unlock higher stream quality options.",
+  "alternatePatches": {
+    "macos": [
+      {
+        "offset": "0xe26cc3c",
+        "before": "491c0012681c00120a4041390b444139",
+        "after": "20008052c0035fd60a4041390b444139"
+      },
+      {
+        "offset": "0xdf1df00",
+        "before": "f657bda9f44f01a9fd7b02a9fd830091",
+        "after": "20008052c0035fd6fd7b02a9fd830091"
+      }
+    ],
+    "windows": [
+      {
+        "offset": "0xc4a10a0",
+        "before": "56575553448b542450448b5c2448",
+        "after": "b001c353448b542450448b5c2448"
+      },
+      {
+        "offset": "0xd263650",
+        "before": "5657534883ec2089d6440fb68185c40000",
+        "after": "b001c34883ec2089d6440fb68185c40000"
+      }
+    ]
+  },
   "patches": {
     "macos": [
       {
