@@ -211,7 +211,11 @@ namespace Oxide
 
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, int key, int data);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, int type, IntPtr icon);
+        const uint WM_SETICON = 0x0080;
 
+        readonly System.Drawing.Icon smallIcon;
+        readonly System.Drawing.Icon largeIcon;
         readonly Client client = new Client();
         readonly SettingsView view = new SettingsView();
         readonly Settings settings;
@@ -245,6 +249,9 @@ namespace Oxide
                 mods.Add(mod);
             }
             string dir = AppDomain.CurrentDomain.BaseDirectory;
+            string icon = Path.Combine(dir, "app.ico");
+            smallIcon = new System.Drawing.Icon(icon, 16, 16);
+            largeIcon = new System.Drawing.Icon(icon, 32, 32);
             process = Process.Start(new ProcessStartInfo(Path.Combine(dir, "DiscordDevelopment.exe")) {
                 WorkingDirectory = dir, UseShellExecute = false
             });
@@ -374,6 +381,9 @@ namespace Oxide
             if (client.Window != window) {
                 Clear();
                 client.Window = window;
+                // Phoenix owns the taskbar window and can recreate it after launch.
+                PostMessage(window, WM_SETICON, 0, smallIcon.Handle);
+                PostMessage(window, WM_SETICON, 1, largeIcon.Handle);
                 foreach (var mod in mods) Restart(mod.Id);
             }
             var active = GetForegroundWindow();
@@ -404,6 +414,8 @@ namespace Oxide
             foreach (var mod in mods) Stop(mod);
             Clear();
             process.Dispose();
+            smallIcon.Dispose();
+            largeIcon.Dispose();
         }
 
         [STAThread]

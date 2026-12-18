@@ -30,8 +30,8 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
       execFileSync('/usr/bin/plutil', ['-replace', key, '-string', appName, plist]);
     if (oxideVersion)
       execFileSync('/usr/bin/plutil', ['-replace', 'OxideVersion', '-string', oxideVersion, plist]);
-    copyFileSync(join(import.meta.dirname, 'Oxide.icns'), join(app, 'Contents/Resources/Oxide.icns'));
-    execFileSync('/usr/bin/plutil', ['-replace', 'CFBundleIconFile', '-string', 'Oxide.icns', plist]);
+    copyFileSync(join(import.meta.dirname, 'macos/Discord.icns'), join(app, 'Contents/Resources/Discord.icns'));
+    execFileSync('/usr/bin/plutil', ['-replace', 'CFBundleIconFile', '-string', 'Discord.icns', plist]);
     execFileSync('/usr/bin/plutil', ['-remove', 'CFBundleIconName', plist]);
     if (settings) {
       const dir = join(app, 'Contents/Frameworks');
