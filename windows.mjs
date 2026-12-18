@@ -33,9 +33,9 @@ export function previousBuild(output) {
   throw new Error('Only existing Discord Firebird builds can be replaced.');
 }
 
-export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, settings }) {
+export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, settings, firebirdVersion, phoenixVersion }) {
   const previous = existing && previousBuild(output);
-  const build = { name: appName, executable, sha256 };
+  const build = { name: appName, version: firebirdVersion, phoenix: phoenixVersion, executable, sha256 };
   if (settings) {
     build.catalog = catalog;
     build.preferences = modPreferences(catalog, previous?.preferences);
@@ -59,7 +59,7 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
     mkdirSync(dir);
     writeFileSync(join(dir, 'build.json'), JSON.stringify(build));
     if (settings) {
-      compileRuntime(app, dir, catalog);
+      compileRuntime(app, dir, catalog, firebirdVersion);
       mkdirSync(join(dir, 'windows'), { recursive: true });
       copyFileSync(join(import.meta.dirname, 'windows/sidebar.mjs'), join(dir, 'windows/sidebar.mjs'));
       for (const file of ['framework.mjs', 'windows-settings.mjs'])

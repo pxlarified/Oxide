@@ -54,12 +54,13 @@ export function loadSettings(binary) {
   binary.writeUInt32LE(start + size - 32, 20);
 }
 
-export function installSettings(app, catalog) {
+export function installSettings(app, catalog, firebirdVersion) {
   const dir = join(app, 'Contents/Frameworks');
   mkdirSync(dir, { recursive: true });
   const library = join(dir, 'Firebird.dylib');
   execFileSync('/usr/bin/clang', ['-arch', 'arm64', '-dynamiclib', '-fobjc-arc', '-framework', 'AppKit', '-framework', 'QuartzCore',
     '-DFIREBIRD_CATALOG="' + Buffer.from(JSON.stringify(catalog)).toString('base64') + '"',
+    ...(firebirdVersion ? ['-DFIREBIRD_VERSION="' + firebirdVersion + '"'] : []),
     '-install_name', '@rpath/Firebird.dylib', fileURLToPath(new URL('./mods/settings.m', import.meta.url)),
     '-o', library], { stdio: 'inherit' });
   execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', library]);

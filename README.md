@@ -7,6 +7,7 @@
 <h4 align="center">Client mods for Discord Phoenix on Windows x64 and Apple Silicon.</h4>
 
 <p align="center">
+  <img alt="Firebird 0.1.0" src="https://img.shields.io/badge/Firebird-0.1.0-FF555D?style=flat-square">
   <img alt="Discord Phoenix 2.0.101686" src="https://img.shields.io/badge/Discord_Phoenix-2.0.101686-5865F2?style=flat-square">
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square">
 </p>
@@ -25,7 +26,7 @@ The patcher builds Discord Firebird as a separate copy of Discord Development. I
 
 ## Getting started
 
-Install Node.js 24 and run the commands from `discord/`. Firebird selects the host platform by default. Use `--platform windows` or `--platform macos` to override it. The aliases `win` and `osx` also work. You can check either platform and build the Windows folder on any host. Building and signing a macOS app requires macOS and the Xcode Command Line Tools.
+Install Node.js 24 and run the commands from the repository root. Firebird selects the host platform by default. Use `--platform windows` or `--platform macos` to override it. The aliases `win` and `osx` also work. You can check either platform and build the Windows folder on any host. Building and signing a macOS app requires macOS and the Xcode Command Line Tools.
 
 Without `--output`, the patcher checks compatibility without writing files. Reuse an output path to replace a previous Firebird build after verification. Choose a separate folder outside the source. The patcher rejects symbolic links and unrelated output folders.
 
@@ -46,7 +47,7 @@ node -e "require('fs').createReadStream('full.distro').pipe(require('zlib').crea
 tar -xf phoenix.tar files
 ```
 
-Back in `discord/`, pass the extracted folder as `--source`. For example, if you extracted the package in `C:\Phoenix`, run
+Back in the repository root, pass the extracted folder as `--source`. For example, if you extracted the package in `C:\Phoenix`, run
 
 ```powershell
 node phoenix.mjs --source "C:\Phoenix\files"
@@ -84,7 +85,7 @@ Use `--no-settings` to apply fixed patches on disk. Without mod IDs, this applie
 
 ## Testing
 
-Run `node --test` in `discord/`. To check SilentType in Discord, open the member list and type in a channel without sending. Your avatar should keep its usual status badge. Ask another member to check that they see no typing indicator. Send the message and check that you can see their typing indicator when they reply.
+Run `node --test`. To check SilentType in Discord, open the member list and type in a channel without sending. Your avatar should keep its usual status badge. Ask another member to check that they see no typing indicator. Send the message and check that you can see their typing indicator when they reply.
 
 To check StreamQuality, open the Go Live modal in a voice channel. The HD upsell should be gone and the higher resolution and frame rate options should be selectable.
 

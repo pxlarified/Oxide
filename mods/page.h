@@ -261,7 +261,11 @@ static BOOL reduceMotion(void) {
         [self.body addSubview:divider positioned:NSWindowBelow relativeTo:nil];
         y += 32;
     }
+#ifdef FIREBIRD_VERSION
+    y = [self label:@"Firebird v" FIREBIRD_VERSION @"  Quit and reopen Discord for changes to take effect." x:x y:y width:w size:14] + 40;
+#else
     y = [self label:@"Quit and reopen Discord for changes to take effect." x:x y:y width:w size:14] + 40;
+#endif
     [self.body setFrameSize:NSMakeSize(width, y + 16)];
 }
 @end

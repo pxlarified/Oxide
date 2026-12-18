@@ -100,7 +100,11 @@
     <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Visible" Focusable="True"
                   CanContentScroll="False" PanningMode="VerticalOnly">
       <StackPanel x:Name="Cards" Margin="16,62,16,48" MaxWidth="696">
-        <TextBlock FontWeight="SemiBold" FontSize="24" Margin="0,0,0,24" Text="Mods"/>
+        <DockPanel Margin="0,0,0,24">
+          <TextBlock x:Name="Version" DockPanel.Dock="Right" VerticalAlignment="Bottom"
+                     Margin="0,0,0,3" FontSize="12" Foreground="{DynamicResource Secondary}"/>
+          <TextBlock FontWeight="SemiBold" FontSize="24" Text="Mods"/>
+        </DockPanel>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

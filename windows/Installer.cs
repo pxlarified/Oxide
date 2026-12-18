@@ -1,11 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
+using System.Windows.Media.Imaging;
 using Forms = System.Windows.Forms;
 
 static class Installer
@@ -14,6 +17,7 @@ static class Installer
     static readonly string target = Path.Combine(local, "Discord Firebird");
     static readonly string app = Path.Combine(target, "Discord Firebird.exe");
     static readonly Assembly package = Assembly.GetExecutingAssembly();
+    static readonly string version = CurrentVersion();
     static Window window;
     static string source;
     static bool busy;
@@ -21,14 +25,38 @@ static class Installer
 
     static T Find<T>(string name) { return (T)window.FindName(name); }
 
+    static string CurrentVersion()
+    {
+        var attribute = (AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+            package, typeof(AssemblyInformationalVersionAttribute));
+        return attribute != null ? attribute.InformationalVersion : null;
+    }
+
+    static string InstalledVersion()
+    {
+        string file = Path.Combine(target, ".firebird", "build.json");
+        if (!File.Exists(file)) return null;
+        try {
+            var build = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
+            object value;
+            return build != null && build.TryGetValue("version", out value) ? value as string : null;
+        } catch {
+            return null;
+        }
+    }
+
     static void Refresh()
     {
         bool installed = File.Exists(Path.Combine(target, ".firebird", "build.json"));
-        Find<Button>("Install").Content = installed ? "Repair / update" : "Install";
+        string installedVersion = installed ? InstalledVersion() : null;
+        Find<Button>("Install").Content = !installed ? "Install" :
+            installedVersion != null && version != null && installedVersion != version ? "Update to v" + version :
+            "Repair / update";
         Find<Button>("Launch").Visibility = File.Exists(app) ? Visibility.Visible : Visibility.Collapsed;
         Find<Button>("Remove").Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
-        Find<TextBlock>("SourceName").Text = UseExisting ? "Current Firebird installation" :
-            source == null ? "Download from Discord" : "Local installation";
+        Find<TextBlock>("SourceName").Text = UseExisting
+            ? (installedVersion != null ? "Current Firebird installation (v" + installedVersion + ")" : "Current Firebird installation")
+            : source == null ? "Download from Discord" : "Local installation";
         var path = Find<TextBlock>("SourcePath");
         path.Text = UseExisting ? target : source ?? "238 MB download";
         path.ToolTip = path.Text;
@@ -100,6 +128,9 @@ static class Installer
         var application = new Application();
         using (var stream = package.GetManifestResourceStream("windows/Installer.xaml"))
             window = (Window)XamlReader.Load(stream);
+        using (var icon = package.GetManifestResourceStream("windows/firebird.ico"))
+            if (icon != null) window.Icon = BitmapFrame.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        Find<TextBlock>("Version").Text = version != null ? "v" + version : "";
         Find<TextBlock>("Destination").Text = "Firebird keeps a separate copy in " + target;
         Find<TextBlock>("Status").Text = "Quit Discord before installing or updating. Requires Node.js 24.";
         Find<Button>("Browse").Click += delegate {

@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { applyMods, enabledMods, restoreMods } from './framework.mjs';
 import { sidebar } from './windows/sidebar.mjs';
 
-async function editPreferences({ catalog, preferences }) {
+async function editPreferences({ catalog, preferences, version }) {
   const options = [];
   for (const mod of catalog) {
     options.push({ key: mod.id, label: mod.name });
@@ -16,7 +16,7 @@ async function editPreferences({ catalog, preferences }) {
   try {
     console.log('Quit Discord Firebird before saving changes.');
     while (true) {
-      console.log('\nFirebird mods');
+      console.log(version ? `\nFirebird v${version} mods` : '\nFirebird mods');
       for (const [index, { key, label }] of options.entries()) {
         const value = preferences[key];
         console.log(index + 1, label, typeof value === 'boolean' ? (value ? 'On' : 'Off') : value);

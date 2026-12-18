@@ -64,6 +64,15 @@ namespace Firebird
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("windows/Settings.xaml"))
                 Page = (Border)XamlReader.Load(stream);
             notice = (TextBlock)Page.FindName("Notice");
+            var versionText = (TextBlock)Page.FindName("Version");
+            object installedVersion;
+            string version = build.TryGetValue("version", out installedVersion) ? installedVersion as string : null;
+            if (version == null) {
+                var attribute = (AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+                    Assembly.GetExecutingAssembly(), typeof(AssemblyInformationalVersionAttribute));
+                version = attribute != null ? attribute.InformationalVersion : null;
+            }
+            if (version != null) versionText.Text = "v" + version;
             viewport = (ScrollViewer)Page.FindName("Viewport");
             viewport.PreviewMouseWheel += ScrollWheel;
             viewport.PreviewMouseDown += delegate { StopScrolling(); };

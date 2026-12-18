@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
 import { test } from 'node:test';
 import { applyMods, enabledMods, modPreferences } from './framework.mjs';
-import { targetPlatform } from './phoenix.mjs';
+import { firebirdVersion, targetPlatform } from './phoenix.mjs';
+import { assemblyVersion } from './windows/compile.mjs';
 import silentType from './mods/silent-type.json' with { type: 'json' };
 import streamQuality from './mods/stream-quality.json' with { type: 'json' };
 import indicator from './mods/platform-indicator.json' with { type: 'json' };
@@ -116,4 +117,10 @@ test('choice settings require a declared default and patch condition', () => {
   assert.throws(() => settingsCatalog(mods, []), /Invalid condition/);
   mode.default = 'Unknown';
   assert.throws(() => settingsCatalog(mods, []), /Invalid setting/);
+});
+
+test('Firebird version converts to a four-part Windows assembly version', () => {
+  assert.match(assemblyVersion(firebirdVersion), /^\d+\.\d+\.\d+\.0$/);
+  assert.equal(assemblyVersion('1.2.3-beta.1'), '1.2.3.0');
+  assert.throws(() => assemblyVersion('invalid'), /Invalid Firebird version/);
 });

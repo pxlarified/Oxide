@@ -5,7 +5,7 @@ import { installSettings } from './settings.mjs';
 
 const appName = 'Discord Firebird';
 
-export function buildMacOS({ source, output, existing, executable, binary, edits, catalog, settings }) {
+export function buildMacOS({ source, output, existing, executable, binary, edits, catalog, settings, firebirdVersion }) {
   if (process.platform !== 'darwin')
     throw new Error('Building a macOS app requires macOS and the Xcode Command Line Tools.');
   if (existing) {
@@ -20,13 +20,15 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
     const plist = join(app, 'Contents/Info.plist');
     for (const key of ['CFBundleName', 'CFBundleDisplayName'])
       execFileSync('/usr/bin/plutil', ['-replace', key, '-string', appName, plist]);
+    if (firebirdVersion)
+      execFileSync('/usr/bin/plutil', ['-replace', 'FirebirdVersion', '-string', firebirdVersion, plist]);
     const icon = join(app, 'Contents/Resources/Discord.icns');
     const iconset = join(temp, 'Firebird.iconset');
     execFileSync('/usr/bin/iconutil', ['-c', 'iconset', icon, '-o', iconset]);
     execFileSync('/usr/bin/swift', [join(import.meta.dirname, 'icon.swift'), iconset]);
     execFileSync('/usr/bin/iconutil', ['-c', 'icns', iconset, '-o', icon]);
     execFileSync('/usr/bin/plutil', ['-remove', 'CFBundleIconName', plist]);
-    if (settings) installSettings(app, catalog);
+    if (settings) installSettings(app, catalog, firebirdVersion);
     writeFileSync(join(app, executable), binary);
     execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', app], { stdio: 'inherit' });
     execFileSync('/usr/bin/codesign', ['--verify', '--strict', '--deep', app], { stdio: 'inherit' });

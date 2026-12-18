@@ -36,7 +36,10 @@
         </Path.Fill>
       </Path>
       <StackPanel>
-        <TextBlock FontSize="30" FontWeight="Bold" Text="Firebird"/>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock FontSize="30" FontWeight="Bold" Text="Firebird"/>
+          <TextBlock x:Name="Version" FontSize="14" Foreground="#B6B8C3" Margin="10,0,0,5" VerticalAlignment="Bottom"/>
+        </StackPanel>
         <TextBlock Foreground="#B6B8C3" Text="Discord Phoenix Development 2.0.101686 for Windows"/>
       </StackPanel>
     </DockPanel>

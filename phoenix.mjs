@@ -7,6 +7,7 @@ import { buildMacOS } from './macos.mjs';
 import { buildWindows, previousBuild, windowsSource } from './windows.mjs';
 import { sidebar } from './windows/sidebar.mjs';
 
+export const firebirdVersion = '0.1.0';
 export const version = '2.0.101686';
 const builds = {
   macos: {
@@ -58,10 +59,15 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
       source: { type: 'string' },
       output: { type: 'string' },
       list: { type: 'boolean' },
+      version: { type: 'boolean', short: 'v' },
       'no-settings': { type: 'boolean' },
     },
     allowPositionals: true,
   });
+  if (values.version) {
+    console.log('Firebird', firebirdVersion, `(Phoenix ${version})`);
+    return;
+  }
   const platform = targetPlatform(values.platform);
   const mods = ['silent-type', 'stream-quality', 'vc-double-click'];
   if (platform === 'windows') mods.push('platform-indicator');
@@ -78,7 +84,7 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
     settings ? mods : ['silent-type', 'stream-quality'];
   const catalog = settingsCatalog(available, selected);
   if (values.list) {
-    console.log('Phoenix Development', version, platform);
+    console.log('Firebird', firebirdVersion, 'Phoenix Development', version, platform);
     console.log('Settings is included by default. Use --no-settings for fixed patches.');
     for (const mod of catalog) console.log(mod.id, mod.name, mod.description);
     return;
@@ -119,7 +125,7 @@ export function main(args = process.argv.slice(2), { update = false } = {}) {
 
   const destination = update ? { output: source, existing: true } : checkOutput(source, values.output, platform);
   const install = windows ? buildWindows : buildMacOS;
-  install({ source, ...destination, ...build, binary, edits, catalog, settings });
+  install({ source, ...destination, ...build, binary, edits, catalog, settings, firebirdVersion, phoenixVersion: version });
 }
 
 if (import.meta.main) {
