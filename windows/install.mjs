@@ -8,7 +8,7 @@ import { createBrotliDecompress } from 'node:zlib';
 import { previousBuild } from '../windows.mjs';
 import { main, version } from '../phoenix.mjs';
 
-const output = join(process.env.LOCALAPPDATA, 'Discord Firebird');
+const output = join(process.env.LOCALAPPDATA, 'Discord Oxide');
 
 async function download(dir) {
   const url = 'https://development.dl2.discordapp.net/distro/phoenix/development/win/x64/' + version + '/full.distro';
@@ -34,18 +34,18 @@ try {
   if (Number(process.versions.node.split('.')[0]) < 24) throw new Error('Install Node.js 24 or newer.');
   if (process.argv[2] === 'uninstall') {
     previousBuild(output);
-    const removed = mkdtempSync(join(process.env.LOCALAPPDATA, '.firebird-remove-'));
+    const removed = mkdtempSync(join(process.env.LOCALAPPDATA, '.oxide-remove-'));
     try {
-      renameSync(output, join(removed, 'Discord Firebird'));
+      renameSync(output, join(removed, 'Discord Oxide'));
     } finally {
       rmSync(removed, { recursive: true, force: true });
     }
   } else if (process.argv[2] === 'update') {
     main(['--platform', 'windows', '--source', output, '--output', output], { update: true });
   } else if (process.argv[2] === 'install') {
-    const temp = mkdtempSync(join(tmpdir(), 'firebird-'));
+    const temp = mkdtempSync(join(tmpdir(), 'oxide-'));
     try {
-      const source = process.env.FIREBIRD_SOURCE || await download(temp);
+      const source = process.env.OXIDE_SOURCE || await download(temp);
       main(['--platform', 'windows', '--source', source, '--output', output]);
     } finally {
       rmSync(temp, { recursive: true, force: true });

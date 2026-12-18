@@ -14,9 +14,9 @@ async function editPreferences({ catalog, preferences, version }) {
 
   const prompt = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    console.log('Quit Discord Firebird before saving changes.');
+    console.log('Quit Discord Oxide before saving changes.');
     while (true) {
-      console.log(version ? `\nFirebird v${version} mods` : '\nFirebird mods');
+      console.log(version ? `\nOxide v${version} mods` : '\nOxide mods');
       for (const [index, { key, label }] of options.entries()) {
         const value = preferences[key];
         console.log(index + 1, label, typeof value === 'boolean' ? (value ? 'On' : 'Off') : value);
@@ -48,7 +48,7 @@ function save(build, original) {
     writeFileSync(join(temp, 'app.exe'), binary);
     writeFileSync(join(temp, 'build.json'), JSON.stringify(build));
     if (readFileSync(config, 'utf8') !== original)
-      throw new Error('The build changed. Reopen Firebird Settings.');
+      throw new Error('The build changed. Reopen Oxide Settings.');
     renameSync(join(temp, 'build.json'), config);
     try {
       renameSync(join(temp, 'app.exe'), file);

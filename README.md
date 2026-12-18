@@ -1,13 +1,14 @@
 <h1 align="center">
+  <img src="oxide.svg" width="84" alt="">
   <br>
-  Discord Firebird
+  Discord Oxide
   <br>
 </h1>
 
 <h4 align="center">Client mods for Discord Phoenix on Windows x64 and Apple Silicon.</h4>
 
 <p align="center">
-  <img alt="Firebird 0.1.0" src="https://img.shields.io/badge/Firebird-0.1.0-FF555D?style=flat-square">
+  <img alt="Oxide 0.1.0" src="https://img.shields.io/badge/Oxide-0.1.0-3D7864?style=flat-square">
   <img alt="Discord Phoenix 2.0.101686" src="https://img.shields.io/badge/Discord_Phoenix-2.0.101686-5865F2?style=flat-square">
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square">
 </p>
@@ -22,21 +23,23 @@
 
 [Platform indicator](mods/platform-indicator.json) adds a device icon to Windows member rows when Phoenix includes a device in the accessible presence label. You can switch off individual device types. A generic online status leaves the row blank. Phoenix 2.0.101686 includes explicit mobile and VR labels. Desktop and web icons require explicit labels too.
 
-The patcher builds Discord Firebird as a separate copy of Discord Development. It checks the original executable against the SHA-256 hashes in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
+The patcher builds Discord Oxide as a separate copy of Discord Development. It checks the original executable against the SHA-256 hashes in [phoenix.mjs](phoenix.mjs). A different Phoenix build or patch configuration can change that hash.
 
 ## Getting started
 
-Install Node.js 24 and run the commands from the repository root. Firebird selects the host platform by default. Use `--platform windows` or `--platform macos` to override it. The aliases `win` and `osx` also work. You can check either platform and build the Windows folder on any host. Building and signing a macOS app requires macOS and the Xcode Command Line Tools.
+Install Node.js 24 and run the commands from the repository root. Oxide selects the host platform by default. Use `--platform windows` or `--platform macos` to override it. The aliases `win` and `osx` also work. You can check either platform and build the Windows folder on any host. Building and signing a macOS app requires macOS and the Xcode Command Line Tools.
 
-Without `--output`, the patcher checks compatibility without writing files. Reuse an output path to replace a previous Firebird build after verification. Choose a separate folder outside the source. The patcher rejects symbolic links and unrelated output folders.
+Without `--output`, the patcher checks compatibility without writing files. Reuse an output path to replace a previous Oxide or Firebird build after verification. Choose a separate folder outside the source. The patcher rejects symbolic links and unrelated output folders.
 
 ### Windows x64
 
-Run `node windows/compile.mjs` to build `Firebird.exe` on Windows. It uses the Windows .NET Framework compiler and WPF. Run the installer with Node.js 24 or newer available on PATH. Select **Install** to download the pinned package or **Browse** to select an extracted Phoenix folder. The installer verifies the download before extraction.
+Run `node windows/compile.mjs` to build `Oxide.exe` on Windows. It uses the Windows .NET Framework compiler and WPF. Run the installer with Node.js 24 or newer available on PATH. Select **Install** to download the pinned package or **Browse** to select an extracted Phoenix folder. The installer verifies the download before extraction.
 
-Use **Launch Discord** or open `%LOCALAPPDATA%\Discord Firebird\Discord Firebird.exe`. In User Settings, choose **Firebird** below Notifications. Phoenix draws the tab, flame icon and page title. Firebird hosts the mod controls in a WPF pane below the title. Runtime changes apply immediately. For binary changes, quit Discord from the tray and reopen Discord Firebird.
+Use **Launch Discord** or open `%LOCALAPPDATA%\Discord Oxide\Discord Oxide.exe`. In User Settings, choose **Oxide** below Notifications. Phoenix draws the tab and page title. Oxide hosts the mod controls in a WPF pane below the title. Runtime changes apply immediately. For binary changes, quit Discord from the tray and reopen Discord Oxide.
 
-**Repair / update** reuses the installed client and preferences. Use **Browse** first to replace its source. **Uninstall** removes the Firebird folder, including mod preferences. Quit Discord before either action.
+On first install, Oxide copies mod preferences from a previous `Discord Firebird` installation in the same parent folder. Oxide saves subsequent changes in `.oxide\build.json`.
+
+**Repair / update** reuses the installed client and preferences. Use **Browse** first to replace its source. **Uninstall** removes the Oxide folder, including mod preferences. Quit Discord before either action.
 
 #### Command line
 
@@ -51,10 +54,10 @@ Back in the repository root, pass the extracted folder as `--source`. For exampl
 
 ```powershell
 node phoenix.mjs --source "C:\Phoenix\files"
-node phoenix.mjs --platform windows --source "C:\Phoenix\files" --output "$env:LOCALAPPDATA\Discord Firebird"
+node phoenix.mjs --platform windows --source "C:\Phoenix\files" --output "$env:LOCALAPPDATA\Discord Oxide"
 ```
 
-You can omit `--source` for installations under `%LOCALAPPDATA%\DiscordPhoenix` or `%LOCALAPPDATA%\DiscordDevelopment`, including their `app-2.0.101686` subfolders. The edits invalidate the copy's original Windows signature. When cross-building on another platform, run `Build Firebird.cmd` once on Windows to compile the runtime. Opening the underlying `DiscordDevelopment.exe` directly skips runtime mods.
+You can omit `--source` for installations under `%LOCALAPPDATA%\DiscordPhoenix` or `%LOCALAPPDATA%\DiscordDevelopment`, including their `app-2.0.101686` subfolders. The edits invalidate the copy's original Windows signature. When cross-building on another platform, run `Build Oxide.cmd` once on Windows to compile the runtime. Opening the underlying `DiscordDevelopment.exe` directly skips runtime mods.
 
 ### macOS arm64
 
@@ -62,22 +65,22 @@ Put Discord Development 2.0.101686 in `/Applications`. Run these commands to che
 
 ```sh
 node phoenix.mjs
-node phoenix.mjs --output "$HOME/Applications/Discord Firebird.app"
+node phoenix.mjs --output "$HOME/Applications/Discord Oxide.app"
 ```
 
 Use `--source "/path/to/Discord Development.app"` if you keep the original elsewhere.
 
-Quit Discord Development or the previous SilentType copy before opening Discord Firebird. Both copies use the same bundle identifier and may share profile data. The local signature can affect Keychain access, permissions and notifications. To switch back, quit the copy and open the original.
+Quit any running copy of Discord Development or Firebird before opening Discord Oxide. The apps use the same bundle identifier and may share profile data. The local signature can affect Keychain access, permissions and notifications. To switch back, quit the copy and open the original.
 
 ## Managing mods
 
-Firebird enables the available mods by default. Run `node phoenix.mjs --list` to see their IDs and display names. Pass IDs on the command line to choose which mods start enabled. Older filename-based IDs still work.
+Oxide enables the available mods by default. Run `node phoenix.mjs --list` to see their IDs and display names. Pass IDs on the command line to choose which mods start enabled. Older filename-based IDs still work.
 
 On Windows, click a mod name or chevron to show its description and options. You can also focus the name and press Space. The switch on the right enables or disables the mod independently of its expanded state. Disabling a mod preserves its options.
 
-For debugging on Windows, quit Firebird and open `Firebird Settings.cmd` in the output folder. Enter an option number to change it, then enter `S` to save or `Q` to cancel. Saving verifies the executable and writes the selected edits to the copy.
+For debugging on Windows, quit Oxide and open `Oxide Settings.cmd` in the output folder. Enter an option number to change it, then enter `S` to save or `Q` to cancel. Saving verifies the executable and writes the selected edits to the copy.
 
-On macOS, open User Settings and choose Mods under Firebird. [Firebird](mods/sidebar.h) inserts the section into Phoenix's sidebar. The [controls](mods/page.h) use an AppKit view over the right pane. Firebird saves your choices in the `app.firebird.mods` preferences domain. Quit and reopen Firebird to apply them through the signed native library at startup.
+On macOS, open User Settings and choose Mods under Oxide. [Oxide](mods/sidebar.h) inserts the section into Phoenix's sidebar. The [controls](mods/page.h) use an AppKit view over the right pane. On first launch, Oxide copies existing Firebird preferences into `app.oxide.mods`. Quit and reopen Oxide to apply changes.
 
 SilentType has separate switches for local dots and outgoing notifications. Other people can see you type if you turn off outgoing suppression, even if you hide your local dots.
 
@@ -97,7 +100,7 @@ Give each manifest a stable `id` for settings and command-line selection and a `
 
 ### Windows runtime mods
 
-Register the filename without the extension in the Windows mod list in [phoenix.mjs](phoenix.mjs). Add `mods/<file>.json` with the ID, name, description, settings, `"runtime": true` and `"patches": { "windows": [] }`. Add a public class in `mods/<file>.cs` that extends [Firebird.Mod](windows/Mod.cs) and returns the manifest ID. Rebuild the installer to include the mod. See [Platform indicator](mods/platform-indicator.cs) for a complete example.
+Register the filename without the extension in the Windows mod list in [phoenix.mjs](phoenix.mjs). Add `mods/<file>.json` with the ID, name, description, settings, `"runtime": true` and `"patches": { "windows": [] }`. Add a public class in `mods/<file>.cs` that extends [Oxide.Mod](windows/Mod.cs) and returns the manifest ID. Rebuild the installer to include the mod. See [Platform indicator](mods/platform-indicator.cs) for a complete example.
 
 | API | Behavior |
 | --- | --- |
@@ -133,7 +136,7 @@ For a dropdown, declare the choices and use `when` on each patch that depends on
 }
 ```
 
-Both `default` and `when` must match a choice. Firebird stores the selected string and falls back to the default if a later build removes it. All patches still need distinct byte ranges. Firebird supplies the master switch for every mod, including mods without settings.
+Both `default` and `when` must match a choice. Oxide stores the selected string and falls back to the default if a later build removes it. All patches still need distinct byte ranges. Oxide supplies the master switch for every mod, including mods without settings.
 
 Run `node phoenix.mjs --list` to list available mods. Separate multiple mod IDs with spaces.
 

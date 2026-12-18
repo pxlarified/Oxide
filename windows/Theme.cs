@@ -4,10 +4,10 @@ using System.Windows;
 using System.Windows.Media;
 using Point = System.Drawing.Point;
 
-namespace Firebird
+namespace Oxide
 {
     // Phoenix does not expose its palette through UI Automation. Read solid margins
-    // while a native settings page is visible, before placing any Firebird controls.
+    // while a native settings page is visible, before placing any Oxide controls.
     sealed class Theme
     {
         [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);

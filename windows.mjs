@@ -2,12 +2,12 @@ import {
   copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync,
   readFileSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { applyMods, enabledMods, modPreferences } from './framework.mjs';
 import { compileRuntime } from './windows/compile.mjs';
 import { sidebar } from './windows/sidebar.mjs';
 
-const appName = 'Discord Firebird';
+const appName = 'Discord Oxide';
 
 export function windowsSource(version) {
   if (process.env.LOCALAPPDATA) {
@@ -20,25 +20,40 @@ export function windowsSource(version) {
   throw new Error('Use --source to select the Windows Phoenix folder containing DiscordDevelopment.exe.');
 }
 
-export function previousBuild(output) {
-  const dir = join(output, '.firebird');
+function readBuild(output, folder, name) {
+  const dir = join(output, folder);
   const file = join(dir, 'build.json');
   if (lstatSync(output, { throwIfNoEntry: false })?.isDirectory() &&
       lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() &&
       lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
     const previous = JSON.parse(readFileSync(file, 'utf8'));
-    if (previous.name === appName && previous.executable === 'DiscordDevelopment.exe' &&
+    if (previous.name === name && previous.executable === 'DiscordDevelopment.exe' &&
         lstatSync(join(output, previous.executable), { throwIfNoEntry: false })?.isFile()) return previous;
   }
-  throw new Error('Only existing Discord Firebird builds can be replaced.');
 }
 
-export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, settings, firebirdVersion, phoenixVersion }) {
+export function previousBuild(output) {
+  const previous = readBuild(output, '.oxide', appName) ?? readBuild(output, '.firebird', 'Discord Firebird');
+  if (!previous) throw new Error('Only existing Discord Oxide or Firebird builds can be replaced.');
+  return previous;
+}
+
+function legacyPreferences(output) {
+  if (basename(output) !== appName) return;
+  const legacy = join(dirname(output), 'Discord Firebird');
+  try {
+    return readBuild(legacy, '.firebird', 'Discord Firebird')?.preferences;
+  } catch {
+    console.warn('Could not read the previous Firebird preferences. Using defaults.');
+  }
+}
+
+export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, settings, oxideVersion, phoenixVersion }) {
   const previous = existing && previousBuild(output);
-  const build = { name: appName, version: firebirdVersion, phoenix: phoenixVersion, executable, sha256 };
+  const build = { name: appName, version: oxideVersion, phoenix: phoenixVersion, executable, sha256 };
   if (settings) {
     build.catalog = catalog;
-    build.preferences = modPreferences(catalog, previous?.preferences);
+    build.preferences = modPreferences(catalog, existing ? previous.preferences : legacyPreferences(output));
     applyMods(binary, build, [sidebar, ...enabledMods(catalog, build.preferences)]);
   }
 
@@ -46,8 +61,8 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
   const app = join(temp, appName);
   const backup = join(temp, 'previous');
   try {
-    const generated = new Set([executable, '.firebird', 'Discord Firebird.exe',
-      'Firebird.cmd', 'Firebird Settings.cmd', 'Build Firebird.cmd'].map(file => join(source, file)));
+    const generated = new Set([executable, '.oxide', 'Discord Oxide.exe',
+      'Oxide.cmd', 'Oxide Settings.cmd', 'Build Oxide.cmd'].map(file => join(source, file)));
     cpSync(source, app, {
       recursive: true,
       filter(path) {
@@ -55,17 +70,17 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
         return !generated.has(path);
       },
     });
-    const dir = join(app, '.firebird');
+    const dir = join(app, '.oxide');
     mkdirSync(dir);
     writeFileSync(join(dir, 'build.json'), JSON.stringify(build));
     if (settings) {
-      compileRuntime(app, dir, catalog, firebirdVersion);
+      compileRuntime(app, dir, catalog, oxideVersion);
       mkdirSync(join(dir, 'windows'), { recursive: true });
       copyFileSync(join(import.meta.dirname, 'windows/sidebar.mjs'), join(dir, 'windows/sidebar.mjs'));
       for (const file of ['framework.mjs', 'windows-settings.mjs'])
         copyFileSync(join(import.meta.dirname, file), join(dir, file));
-      writeFileSync(join(app, 'Firebird Settings.cmd'),
-        '@echo off\r\nnode "%~dp0.firebird\\windows-settings.mjs"\r\nif errorlevel 1 pause\r\n');
+      writeFileSync(join(app, 'Oxide Settings.cmd'),
+        '@echo off\r\nnode "%~dp0.oxide\\windows-settings.mjs"\r\nif errorlevel 1 pause\r\n');
     }
     const file = join(app, executable);
     writeFileSync(file, binary);

@@ -40,7 +40,7 @@ export function settingsCatalog(available, selected) {
 
 // The pinned arm64 executable has padding before its first section at 0x8200.
 export function loadSettings(binary) {
-  const path = Buffer.from('@executable_path/../Frameworks/Firebird.dylib\0');
+  const path = Buffer.from('@executable_path/../Frameworks/Oxide.dylib\0');
   const size = (24 + path.length + 7) & ~7;
   const start = 32 + binary.readUInt32LE(20);
   if (binary.readUInt32LE(0) !== 0xfeedfacf || start + size > 0x8200 ||
@@ -54,14 +54,14 @@ export function loadSettings(binary) {
   binary.writeUInt32LE(start + size - 32, 20);
 }
 
-export function installSettings(app, catalog, firebirdVersion) {
+export function installSettings(app, catalog, oxideVersion) {
   const dir = join(app, 'Contents/Frameworks');
   mkdirSync(dir, { recursive: true });
-  const library = join(dir, 'Firebird.dylib');
+  const library = join(dir, 'Oxide.dylib');
   execFileSync('/usr/bin/clang', ['-arch', 'arm64', '-dynamiclib', '-fobjc-arc', '-framework', 'AppKit', '-framework', 'QuartzCore',
-    '-DFIREBIRD_CATALOG="' + Buffer.from(JSON.stringify(catalog)).toString('base64') + '"',
-    ...(firebirdVersion ? ['-DFIREBIRD_VERSION="' + firebirdVersion + '"'] : []),
-    '-install_name', '@rpath/Firebird.dylib', fileURLToPath(new URL('./mods/settings.m', import.meta.url)),
+    '-DOXIDE_CATALOG="' + Buffer.from(JSON.stringify(catalog)).toString('base64') + '"',
+    ...(oxideVersion ? ['-DOXIDE_VERSION="' + oxideVersion + '"'] : []),
+    '-install_name', '@rpath/Oxide.dylib', fileURLToPath(new URL('./mods/settings.m', import.meta.url)),
     '-o', library], { stdio: 'inherit' });
   execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', library]);
 }

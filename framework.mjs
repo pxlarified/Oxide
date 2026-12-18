@@ -1,6 +1,6 @@
 import { hash } from 'node:crypto';
 
-// Reverse only recognized Firebird edits. applyMods verifies the resulting hash
+// Reverse only recognized Oxide edits. applyMods verifies the resulting hash
 // before applying any new preferences, even when all mods are disabled.
 export function restoreMods(binary, catalog) {
   for (const mod of catalog) {

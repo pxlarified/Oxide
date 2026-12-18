@@ -14,14 +14,14 @@ typedef struct SidebarRow {
 _Static_assert(sizeof(SidebarRow) == 0xa8, "Unexpected sidebar row layout");
 typedef struct { size_t capacity; SidebarRow *rows; size_t length; } SidebarList;
 
-static FirebirdSettings *manager;
+static OxideSettings *manager;
 static uintptr_t resumeSidebar, resumeSelection;
 
 static void openMods(void) {
     [manager open:nil];
 }
 
-__attribute__((used)) static void addFirebirdRows(SidebarList *list) {
+__attribute__((used)) static void addOxideRows(SidebarList *list) {
     if (!list->length || list->length > list->capacity || (uint32_t)list->rows[0].kind != 3) return;
     sidebarPending = NO;
     uintptr_t base = (uintptr_t)_dyld_get_image_header(0);
@@ -34,9 +34,9 @@ __attribute__((used)) static void addFirebirdRows(SidebarList *list) {
         0, 0, 1, (uintptr_t)openMods, (uintptr_t)openMods, (uintptr_t)openMods
     };
     SidebarRow extra[] = {
-        { .kind = 2, .identifier = text("Firebird", 8) },
-        { .kind = 0, .identifier = text("us-firebird-mods", 16), .label = text("Mods", 4),
-          .badge = {{0xff}}, .context = 1, .callback = action, .icon = 7,
+        { .kind = 2, .identifier = text("Oxide", sizeof("Oxide") - 1) },
+        { .kind = 0, .identifier = text("us-oxide-mods", sizeof("us-oxide-mods") - 1), .label = text("Mods", 4),
+          .badge = {{0xff}}, .context = 1, .callback = action, .icon = 46, // Beaker
           .selected = manager.page != nil, .accessory = 2 },
         { .kind = 7 }
     };
@@ -54,7 +54,7 @@ __attribute__((used)) static void addFirebirdRows(SidebarList *list) {
 // value is unused. Replay the four displaced instructions before continuing.
 __attribute__((naked)) static void sidebar(void) {
     __asm__("add x0, sp, #0x1e0\n"
-            "bl _addFirebirdRows\n"
+            "bl _addOxideRows\n"
             "add x8, sp, #0x1a8\n"
             "ldr q0, [x8, #0x20]\n"
             "str q0, [sp, #0x760]\n"

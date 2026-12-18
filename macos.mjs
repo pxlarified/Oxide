@@ -3,15 +3,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { installSettings } from './settings.mjs';
 
-const appName = 'Discord Firebird';
+const appName = 'Discord Oxide';
 
-export function buildMacOS({ source, output, existing, executable, binary, edits, catalog, settings, firebirdVersion }) {
+export function buildMacOS({ source, output, existing, executable, binary, edits, catalog, settings, oxideVersion }) {
   if (process.platform !== 'darwin')
     throw new Error('Building a macOS app requires macOS and the Xcode Command Line Tools.');
   if (existing) {
     const plist = join(output, 'Contents/Info.plist');
     const name = execFileSync('/usr/bin/plutil', ['-extract', 'CFBundleName', 'raw', plist], { encoding: 'utf8' });
-    if (name.trim() !== appName) throw new Error('Only existing Discord Firebird builds can be replaced.');
+    if (![appName, 'Discord Firebird'].includes(name.trim()))
+      throw new Error('Only existing Discord Oxide or Firebird builds can be replaced.');
   }
   const temp = mkdtempSync(join(dirname(output), '.phoenix-'));
   const app = join(temp, appName + '.app');
@@ -20,15 +21,15 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
     const plist = join(app, 'Contents/Info.plist');
     for (const key of ['CFBundleName', 'CFBundleDisplayName'])
       execFileSync('/usr/bin/plutil', ['-replace', key, '-string', appName, plist]);
-    if (firebirdVersion)
-      execFileSync('/usr/bin/plutil', ['-replace', 'FirebirdVersion', '-string', firebirdVersion, plist]);
+    if (oxideVersion)
+      execFileSync('/usr/bin/plutil', ['-replace', 'OxideVersion', '-string', oxideVersion, plist]);
     const icon = join(app, 'Contents/Resources/Discord.icns');
-    const iconset = join(temp, 'Firebird.iconset');
+    const iconset = join(temp, 'Oxide.iconset');
     execFileSync('/usr/bin/iconutil', ['-c', 'iconset', icon, '-o', iconset]);
     execFileSync('/usr/bin/swift', [join(import.meta.dirname, 'icon.swift'), iconset]);
     execFileSync('/usr/bin/iconutil', ['-c', 'icns', iconset, '-o', icon]);
     execFileSync('/usr/bin/plutil', ['-remove', 'CFBundleIconName', plist]);
-    if (settings) installSettings(app, catalog, firebirdVersion);
+    if (settings) installSettings(app, catalog, oxideVersion);
     writeFileSync(join(app, executable), binary);
     execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', app], { stdio: 'inherit' });
     execFileSync('/usr/bin/codesign', ['--verify', '--strict', '--deep', app], { stdio: 'inherit' });
@@ -40,7 +41,7 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
       import Darwin
       let args = CommandLine.arguments
       if renamex_np(args[1], args[2], UInt32(${existing ? 'RENAME_SWAP' : 'RENAME_EXCL'})) != 0 {
-          perror("Installing Firebird")
+          perror("Installing Oxide")
           exit(1)
       }
     `, app, output], { stdio: 'inherit' });
