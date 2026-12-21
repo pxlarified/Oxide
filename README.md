@@ -28,13 +28,13 @@ Quit Discord before you start. On Windows, right-click the tray icon and choose 
 
 Both installers include Node.js and the mod runtime. macOS may block the locally signed installer on first open because it lacks Apple notarization.
 
-### Install with Nitro access
+### Install from Discord
 
-If your Discord account has Phoenix access through Nitro, use the built-in download.
+The built-in download works without Phoenix access. Oxide runs a pinned [DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher) commit on it to remove the access gate and enable Experiments.
 
 1. Under **Phoenix source**, leave **Download from Discord** selected. If you picked a local source, click **Reset**.
-2. Click **Install**. Oxide downloads the latest Phoenix build, verifies the package and applies compatible mods.
-3. Click **Launch Discord** and sign in with the account that has Phoenix access.
+2. Click **Install**. Oxide downloads the latest Phoenix build and the patcher, verifies the package, patches it and applies compatible mods.
+3. Click **Launch Discord** and sign in.
 
 ### Install from a local build
 

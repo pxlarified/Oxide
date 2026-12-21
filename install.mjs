@@ -1,15 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync,
+  createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { createBrotliDecompress } from 'node:zlib';
 import { previousMacBuild } from './macos.mjs';
 import { previousBuild } from './windows.mjs';
 import { main, oxideVersion, targetPlatform } from './phoenix.mjs';
+
+const patcherCommit = '3f3e5e4f73781f2b603329fd8400b7642d146d67';
 
 async function latestPackage(platform, signal) {
   const [os, arch] = platform === 'windows' ? ['win', 'x64'] : ['osx', 'arm64'];
@@ -31,9 +32,10 @@ async function latestPackage(platform, signal) {
 async function download(dir, platform) {
   const file = join(dir, 'full.distro');
   const digest = createHash('sha256');
+  let pkg;
   try {
     const signal = AbortSignal.timeout(300000);
-    const pkg = await latestPackage(platform, signal);
+    pkg = await latestPackage(platform, signal);
     const response = await fetch(pkg.url, { redirect: 'error', signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     let size = 0;
@@ -50,11 +52,30 @@ async function download(dir, platform) {
   } catch (error) {
     throw new Error(`Discord download failed (${error.message}). Try again or browse for a local Phoenix build.`);
   }
-  const tar = join(dir, 'phoenix.tar');
-  await pipeline(createReadStream(file), createBrotliDecompress(), createWriteStream(tar));
+  return patch(dir, platform, file, pkg.package_sha256);
+}
+
+async function patch(dir, platform, distro, sha256) {
+  const archive = join(dir, 'patcher.tar.gz');
+  try {
+    const url = `https://codeload.github.com/Vendicated/DiscordPhoenixPatcher/tar.gz/${patcherCommit}`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(60000) });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    await pipeline(response.body, createWriteStream(archive));
+  } catch (error) {
+    throw new Error(`DiscordPhoenixPatcher download failed (${error.message}). Try again or browse for a local Phoenix build.`);
+  }
+  const patcher = join(dir, 'patcher');
+  mkdirSync(patcher);
   const extractor = platform === 'windows' ? join(process.env.SystemRoot, 'System32/tar.exe') : '/usr/bin/tar';
-  execFileSync(extractor, ['-xf', tar, '-C', dir, 'files'], { windowsHide: true });
-  return platform === 'windows' ? join(dir, 'files') : join(dir, 'files', 'Discord Development.app');
+  execFileSync(extractor, ['-xzf', archive, '-C', patcher, '--strip-components=1'], { windowsHide: true });
+  const output = join(dir, 'phoenix');
+  const [os, arch] = platform === 'windows' ? ['win', 'x64'] : ['osx', 'arm64'];
+  execFileSync(process.execPath, [
+    join(patcher, 'scripts', 'patchDesktop.ts'), '--input', distro, '--sha256', sha256,
+    '--platform', os, '--architecture', arch, '--output', output,
+  ], { cwd: patcher, stdio: ['ignore', 'ignore', 'inherit'], windowsHide: true });
+  return platform === 'windows' ? output : join(output, 'Discord Development.app');
 }
 
 export function installerState(platform, output, source) {

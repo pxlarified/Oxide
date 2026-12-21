@@ -1,6 +1,6 @@
 # Discord Oxide
 
-See the README for [Nitro installation](README.md#install-with-nitro-access), [local builds](README.md#install-from-a-local-build) and [build commands](README.md#building-from-source).
+See the README for [Discord download](README.md#install-from-discord), [local builds](README.md#install-from-a-local-build) and [build commands](README.md#building-from-source).
 
 Run Node.js 24 or newer from the repository root. Build each installer on its target platform. List shared modules in `package.mjs` and keep generated binaries out of Git.
 
