@@ -32,5 +32,14 @@
     "（语音频道）", "(讲堂频道)",
     "(語音頻道)", "(舞台頻道)"
   ],
+  "lockLabels": [
+    "(locked)", "(заключен)", "(uzamčený)", "(zamčený)", "(låst)",
+    "(gesperrt)", "(κλειδωμένο)", "(bloqueado)", "(lukittu)", "(verrouillé)",
+    "(लॉक किया गया)", "(zaključano)", "(zaključan)", "(zárolva)", "(zárolt)",
+    "(bloccato)", "（ロック中）", "（ロック）", "(잠김)", "(užrakinta)", "(užrakintas)",
+    "(vergrendeld)", "(zablokowany)", "(blocat)", "(закрытый)", "(ถูกล็อก)",
+    "(ล็อก)", "(kilitli)", "(заблокований)", "(закритий)", "(đã khóa)",
+    "（已锁）", "（已封锁）", "(已鎖定)", "（已鎖定）"
+  ],
   "patches": { "windows": [], "macos": [] }
 }

@@ -21,6 +21,15 @@ export function modCatalog(platform, positionals = [], settings = true, binary) 
   return settingsCatalog(available, selected);
 }
 
+function voiceLabelPattern({ voiceLabels, lockLabels = [] }) {
+  if (!voiceLabels) return;
+  const types = voiceLabels.map(RegExp.escape).join('|');
+  // Phoenix appends lock states and Japanese stage limits in parentheses.
+  // Keep these details out of the row identity and reject other types like (thread).
+  const details = ['[^（(]', '（上限 [^）]*）', ...lockLabels.map(RegExp.escape)].join('|');
+  return `^.*(?:${types})(?=$|[,，、 ](?:${details})*$)`;
+}
+
 export function settingsCatalog(available, selected) {
   const ids = new Set();
   return Array.from(available, ([file, mod]) => {
@@ -51,12 +60,8 @@ export function settingsCatalog(available, selected) {
         throw new Error(`Invalid condition for ${id}.${setting}`);
       return { offset: Number(offset), before, after, setting, when };
     });
-    // Match only the stable channel name and type. Check the call details in
-    // a lookahead so a trailing thread type still rules out a forum post.
-    const voiceLabelPattern = mod.voiceLabels &&
-      `^.*(?:${mod.voiceLabels.map(RegExp.escape).join('|')})(?=$|[,，、 ][^（(]*(?:（上限 [^）]*）)?$)`;
     return { id, file, name: mod.name, description: mod.description, enabled: selected.includes(id) || selected.includes(file),
-      runtime: mod.runtime === true, settings, patches, voiceLabelPattern };
+      runtime: mod.runtime === true, settings, patches, voiceLabelPattern: voiceLabelPattern(mod) };
   });
 }
 
