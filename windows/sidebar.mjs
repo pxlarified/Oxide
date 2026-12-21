@@ -53,7 +53,32 @@ const current = {
   ],
 };
 
-export const windowsSidebars = [current, legacy];
+const latest = {
+  layout: '102043',
+  name: 'Oxide settings',
+  patches: [
+    // The five spare bytes now follow family_center_panel. The pointer
+    // includes the .rdata section's new 0x1400 file-to-RVA adjustment.
+    { offset: 0x14122213, before: '0000000000', after: '010203080d' },
+    { offset: 0x14122368, before: '693612540100000004', after: '133612540100000005' },
+    { offset: 0x141222aa, before: '0a0b0c0d0e0f10', after: '0a0b0c0e0f1010' },
+    { offset: 0x141223f0, before: '07', after: '06' },
+
+    // Normal rows, Beaker glyph, no artwork and the empty page renderer.
+    { offset: 0x174dd438, before: 'b62dbcf2', after: 'fe2dbcf2' },
+    { offset: 0x174dd47c, before: '722dbcf2', after: 'ba2dbcf2' },
+    { offset: 0x1412a80a, before: '8a02', after: '2e00' },
+    { offset: 0xa0a0134, before: '0d', after: 'ff' },
+    { offset: 0x1412afe4, before: '555101ec', after: 'a94e01ec' },
+
+    { offset: 0x174b55ce, before: Buffer.from('Party ModePOGGERMODE').toString('hex'),
+      after: Buffer.from('Oxide'.padEnd(10) + 'OXIDE_MODS').toString('hex') },
+    { offset: 0xa0a0660, before: '0a', after: '05' },
+    { offset: 0xa0a0682, before: '02d0ae9088cc5954', after: '0000000000000000' },
+  ],
+};
+
+export const windowsSidebars = [latest, current, legacy];
 
 export function withSidebar(build, mods) {
   if (build.sidebar === false) return mods;

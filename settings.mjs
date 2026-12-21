@@ -9,9 +9,10 @@ export function modCatalog(platform, positionals = [], settings = true, binary) 
   const available = new Map();
   for (const file of mods) {
     const mod = JSON.parse(readFileSync(new URL('./mods/' + file + '.json', import.meta.url), 'utf8'));
-    const alternate = mod.alternatePatches?.[platform];
-    const patches = binary && alternate && matchesPatches(binary, { patches: alternate }) ?
-      alternate : mod.patches[platform];
+    const variants = [...Object.values(mod.buildPatches ?? {}), mod.alternatePatches];
+    const match = binary && variants.find(group => group?.[platform] &&
+      matchesPatches(binary, { patches: group[platform] }));
+    const patches = match?.[platform] ?? mod.patches[platform];
     if (!patches) throw new Error(`Missing ${platform} patches for ${file}`);
     available.set(file, { ...mod, patches });
   }
