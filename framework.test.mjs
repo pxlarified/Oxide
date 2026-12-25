@@ -211,20 +211,23 @@ test('Windows repairs use the installed sidebar even when the reported Phoenix v
   assert.throws(() => withSidebar({ sidebar: 'unknown' }, []), /Unknown installed/);
 });
 
-test('installers reject unrelated folders and reuse Windows copies across Phoenix versions', t => {
+test('installers reject unrelated folders and download Phoenix for outdated Windows installations', t => {
   const output = mkdtempSync(join(tmpdir(), 'oxide-test-'));
   t.after(() => rmSync(output, { recursive: true, force: true }));
   for (const platform of ['windows', 'macos'])
     assert.throws(() => installerState(platform, output), /Only existing Discord/);
 
-  const build = { name: 'Discord Oxide', executable: 'DiscordDevelopment.exe', phoenix: '2.0.101686' };
+  const build = { name: 'Discord Oxide', executable: 'DiscordDevelopment.exe', phoenix: '2.0.101991' };
   mkdirSync(join(output, '.oxide'));
   writeFileSync(join(output, build.executable), '');
   const file = join(output, '.oxide/build.json');
   writeFileSync(file, JSON.stringify(build));
+  assert.equal(installerState('windows', output).reuse, false);
+  assert.equal(installerState('windows', output).sourceName, 'Download from Discord');
+  writeFileSync(file, JSON.stringify({ ...build, phoenix: '2.0.102043' }));
   assert.equal(installerState('windows', output).reuse, true);
   assert.equal(installerState('windows', output, 'local').sourcePath, 'local');
   assert.equal(installerState('windows', output, 'local').reuse, false);
-  writeFileSync(file, JSON.stringify({ ...build, phoenix: '2.0.101991' }));
+  writeFileSync(file, JSON.stringify({ ...build, phoenix: '2.0.102044' }));
   assert.equal(installerState('windows', output).reuse, true);
 });

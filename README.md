@@ -54,7 +54,7 @@ To launch Oxide later, open `%LOCALAPPDATA%\Discord Oxide\Discord Oxide.exe` on 
 
 ### Updating or removing Oxide
 
-Quit Discord and run the latest installer. Windows reuses the installed Phoenix build unless you select a new source with **Browse**. On macOS, use **Browse** again for a local build or leave **Download from Discord** selected for a fresh download. Select **Update to v…** or **Repair / update** to keep your mod preferences.
+Quit Discord and run the latest installer. Windows downloads the latest Phoenix build if your installed version is older than 2.0.102043. It reuses 2.0.102043 or newer. Use **Browse** to choose a local build. On macOS, use **Browse** again for a local build or leave **Download from Discord** selected for a fresh download. Select **Update to v…** or **Repair / update** to keep your mod preferences.
 
 **Uninstall** asks for confirmation before removing the Oxide copy. Windows removes the preferences stored inside the installation. macOS keeps your preferences in `app.oxide.mods`.
 

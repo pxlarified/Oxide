@@ -83,7 +83,8 @@ export function installerState(platform, output, source) {
   const installed = lstatSync(output, { throwIfNoEntry: false }) !== undefined;
   const readBuild = windows ? previousBuild : previousMacBuild;
   const previous = installed ? readBuild(output) : {};
-  const reuse = installed && windows && !source;
+  const reuse = installed && windows && !source &&
+    String(previous.phoenix ?? '').localeCompare('2.0.102043', 'en', { numeric: true }) >= 0;
   const local = reuse ? output : source;
   const app = windows ? join(output, 'Discord Oxide.exe') : output;
   const upgrade = previous.version && previous.version !== oxideVersion;
