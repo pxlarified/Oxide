@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync,
@@ -29,7 +29,18 @@ async function latestPackage(platform, signal) {
   return full;
 }
 
+const stopFile = process.env.OXIDE_STOP_FILE;
+let finalizing = false;
+const cancellation = new AbortController();
+
+// Synchronous patch steps block timers, so check the file at each step too.
+function checkStop() {
+  if (!finalizing && stopFile && existsSync(stopFile)) cancellation.abort();
+}
+
 function progress(label, done, total, speed = '') {
+  checkStop();
+  cancellation.signal.throwIfAborted();
   const percent = total ? Math.floor(done * 100 / total) : -1;
   const detail = total ? percent + '%' : Math.floor(done / 1000) + ' KB';
   console.error(`OXIDE_PROGRESS\t${percent}\t${label}  ${detail}${speed}`);
@@ -64,7 +75,7 @@ async function download(dir, platform) {
   let pkg;
   try {
     progress('Downloading Discord', 0, 1);
-    const signal = AbortSignal.timeout(300000);
+    const signal = AbortSignal.any([cancellation.signal, AbortSignal.timeout(300000)]);
     pkg = await latestPackage(platform, signal);
     const response = await fetch(pkg.url, { redirect: 'error', signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -83,7 +94,7 @@ async function patch(dir, platform, distro, sha256) {
   try {
     progress('Downloading patcher', 0, 0);
     const url = `https://codeload.github.com/Vendicated/DiscordPhoenixPatcher/tar.gz/${patcherCommit}`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(60000) });
+    const response = await fetch(url, { signal: AbortSignal.any([cancellation.signal, AbortSignal.timeout(60000)]) });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const total = response.headers.has('content-encoding') ? 0 : Number(response.headers.get('content-length'));
     await saveDownload(response, archive, 'Downloading patcher', total);
@@ -99,10 +110,20 @@ async function patch(dir, platform, distro, sha256) {
   progress('Patching Discord', 1, 2);
   const output = join(dir, 'phoenix');
   const [os, arch] = platform === 'windows' ? ['win', 'x64'] : ['osx', 'arm64'];
-  execFileSync(process.execPath, [
+  const child = spawn(process.execPath, [
     join(patcher, 'scripts', 'patchDesktop.ts'), '--input', distro, '--sha256', sha256,
     '--platform', os, '--architecture', arch, '--output', output,
   ], { cwd: patcher, stdio: ['ignore', 'ignore', 'inherit'], windowsHide: true });
+  const stop = () => child.kill();
+  cancellation.signal.addEventListener('abort', stop);
+  try {
+    await new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', code => code === 0 ? resolve() : reject(new Error('Discord patcher failed.')));
+    });
+  } finally {
+    cancellation.signal.removeEventListener('abort', stop);
+  }
   progress('Patching Discord', 2, 2);
   return platform === 'windows' ? output : join(output, 'Discord Development.app');
 }
@@ -157,10 +178,26 @@ async function run(action) {
   if (action !== 'install') throw new Error('Choose install or uninstall.');
   mkdirSync(dirname(output), { recursive: true });
   const temp = mkdtempSync(join(tmpdir(), 'oxide-'));
+  const timer = stopFile ? setInterval(checkStop, 100) : undefined;
   try {
     const input = state.reuse ? output : source || await download(temp, platform);
-    main(['--platform', platform, '--source', input, '--output', output], { update: state.reuse, bundled: true, progress });
+    main(['--platform', platform, '--source', input, '--output', output], {
+      update: state.reuse, bundled: true,
+      progress(label, done, total) {
+        progress(label, done, total);
+        // Step six starts the atomic macOS swap. Ignore late stop requests.
+        if (stopFile && done === 6) {
+          finalizing = true;
+          progress('Finishing installation...', done, total);
+        }
+      },
+    });
+  } catch (error) {
+    checkStop();
+    if (cancellation.signal.aborted) throw new Error('Installation stopped.');
+    throw error;
   } finally {
+    clearInterval(timer);
     rmSync(temp, { recursive: true, force: true });
   }
 }

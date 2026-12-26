@@ -6,13 +6,14 @@ private struct State: Decodable {
     let primary, launch, confirmation, status, progress: String
 }
 
-private func run(_ action: String, source: String?, update: ((String, Double) -> Void)? = nil) throws -> Data {
+private func run(_ action: String, source: String?, stopFile: URL? = nil, update: ((String, Double) -> Void)? = nil) throws -> Data {
     let process = Process()
     let resources = Bundle.main.resourceURL!
     process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/node")
     process.arguments = [resources.appendingPathComponent("install.mjs").path, action]
     var environment = ProcessInfo.processInfo.environment
     environment["OXIDE_SOURCE"] = source
+    environment["OXIDE_STOP_FILE"] = stopFile?.path
     process.environment = environment
     let pipe = Pipe()
     if action == "status" {
@@ -69,6 +70,7 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
     private var state: State?
     private var source: String?
     private var busy = false
+    private var stopFile: URL?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window.title = "Oxide"
@@ -145,6 +147,12 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
         guard !busy else { return }
         busy = true
         for button in [browse, remove, launch, install] { button.isEnabled = false }
+        let token = action == "install" ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) : nil
+        stopFile = token
+        if token != nil {
+            install.title = "Stop"
+            install.isEnabled = true
+        }
         progress.startAnimation(nil)
         status.stringValue = action == "install" ? state!.progress :
             action == "uninstall" ? "Removing Oxide..." : "Checking installation..."
@@ -154,8 +162,12 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
                 let (info, notice) = try await Task.detached {
                     var notice = ""
                     if action != "status" {
-                        let result = try run(action, source: selected) { label, percent in
+                        let result = try run(action, source: selected, stopFile: token) { label, percent in
                             DispatchQueue.main.sync {
+                                if label.hasPrefix("Finishing installation") {
+                                    self.install.isEnabled = false
+                                    self.install.title = self.state!.primary
+                                } else if !self.install.isEnabled { return }
                                 self.status.stringValue = label
                                 self.progress.isIndeterminate = percent < 0
                                 self.progress.doubleValue = max(0, percent)
@@ -173,7 +185,13 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
                 status.stringValue = action == "install" ? "Oxide is ready. " + guidance :
                     action == "uninstall" ? "Oxide was removed." : info.status
             } catch {
-                status.stringValue = error.localizedDescription
+                status.stringValue = error.localizedDescription.hasSuffix("Installation stopped.")
+                    ? "Installation stopped." : error.localizedDescription
+            }
+            if let token {
+                try? FileManager.default.removeItem(at: token)
+                stopFile = nil
+                install.title = state!.primary
             }
             busy = false
             progress.isIndeterminate = true
@@ -196,7 +214,16 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
         change("status")
     }
 
-    @objc private func apply() { change("install") }
+    @objc private func apply() {
+        guard let stopFile else { return change("install") }
+        do {
+            try Data().write(to: stopFile, options: .withoutOverwriting)
+            install.isEnabled = false
+            status.stringValue = "Stopping..."
+        } catch {
+            status.stringValue = error.localizedDescription
+        }
+    }
 
     @objc private func uninstall() {
         guard let info = state else { return }
