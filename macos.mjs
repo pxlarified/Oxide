@@ -7,6 +7,14 @@ const appName = 'Discord Oxide';
 
 // Preflight both hooks and the two helpers used by mods/sidebar.h together.
 export const macSidebars = [{
+  layout: '102043',
+  patches: [
+    { offset: 0x265d7c, before: 'fd7bbfa9fd030091010040f9220080520301805204158052' },
+    { offset: 0x7c16254, before: '36c8bd14' },
+    { offset: 0x1b2afc, before: '191c0012fc7f54393f031c6be2179f1a' },
+    { offset: 0x1b4210, before: 'e86306910001c03de087843de8d740f9' },
+  ],
+}, {
   layout: '101991',
   patches: [
     { offset: 0x24d648, before: 'fd7bbfa9fd030091010040f9220080520301805204158052' },
@@ -51,7 +59,9 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
       execFileSync('/usr/bin/plutil', ['-replace', 'OxideVersion', '-string', oxideVersion, plist]);
     copyFileSync(join(import.meta.dirname, 'macos/Discord.icns'), join(app, 'Contents/Resources/Discord.icns'));
     execFileSync('/usr/bin/plutil', ['-replace', 'CFBundleIconFile', '-string', 'Discord.icns', plist]);
-    execFileSync('/usr/bin/plutil', ['-remove', 'CFBundleIconName', plist]);
+    const info = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', plist]));
+    if ('CFBundleIconName' in info)
+      execFileSync('/usr/bin/plutil', ['-remove', 'CFBundleIconName', plist]);
     if (settings) {
       // The bundled library is compiled before we know which Phoenix build the user selected.
       execFileSync('/usr/bin/plutil', ['-replace', 'OxideMods', '-json', JSON.stringify(catalog), plist]);

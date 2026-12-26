@@ -81,6 +81,11 @@ export function loadSettings(binary) {
   const path = Buffer.from('@executable_path/../Frameworks/Oxide.dylib\0');
   const size = (24 + path.length + 7) & ~7;
   const start = 32 + binary.readUInt32LE(20);
+  // An existing Oxide copy already has this load command at the end of its header.
+  const last = start - size;
+  if (last >= 32 && start <= binary.length && binary.readUInt32LE(last) === 0xc &&
+      binary.readUInt32LE(last + 4) === size && binary.readUInt32LE(last + 8) === 24 &&
+      binary.subarray(last + 24, last + 24 + path.length).equals(path)) return;
   if (binary.readUInt32LE(0) !== 0xfeedfacf || start + size > binary.length ||
       start + size > firstSection(binary, start) ||
       binary.subarray(start, start + size).some(Boolean))

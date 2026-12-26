@@ -63,6 +63,18 @@ __attribute__((naked)) static void sidebar101686(void) {
             "br x16");
 }
 
+__attribute__((naked)) static void sidebar102043(void) {
+    __asm__("add x0, sp, #0x1b0\n"
+            "bl _addOxideRows\n"
+            "add x8, sp, #0x198\n"
+            "ldr q0, [x8]\n"
+            "str q0, [sp, #0x1210]\n"
+            "ldr x8, [sp, #0x1a8]\n"
+            "adrp x16, _resumeSidebar@PAGE\n"
+            "ldr x16, [x16, _resumeSidebar@PAGEOFF]\n"
+            "br x16");
+}
+
 __attribute__((naked)) static void sidebar101991(void) {
     __asm__("add x0, sp, #0x1f0\n"
             "bl _addOxideRows\n"
@@ -91,6 +103,20 @@ __attribute__((naked)) static void selection101686(void) {
             "br x16");
 }
 
+__attribute__((naked)) static void selection102043(void) {
+    __asm__("and w25, w0, #0xff\n"
+            "adrp x16, _modsVisible@PAGE\n"
+            "ldrb w16, [x16, _modsVisible@PAGEOFF]\n"
+            "cbz w16, 1f\n"
+            "mov w25, #256\n"
+            "1: ldrb w28, [sp, #0x51f]\n"
+            "cmp w25, w28\n"
+            "cset w2, eq\n"
+            "adrp x16, _resumeSelection@PAGE\n"
+            "ldr x16, [x16, _resumeSelection@PAGEOFF]\n"
+            "br x16");
+}
+
 __attribute__((naked)) static void selection101991(void) {
     __asm__("and w23, w0, #0xff\n"
             "adrp x16, _modsVisible@PAGE\n"
@@ -113,6 +139,16 @@ static BOOL installJump(uintptr_t offset, NSString *expected, void (*target)(voi
 
 static BOOL installSidebar(NSString *layout) {
     uintptr_t base = (uintptr_t)_dyld_get_image_header(0);
+    if ([layout isEqual:@"102043"]) {
+        if (memcmp((void *)(base + 0x265d7c), "\xfd\x7b\xbf\xa9\xfd\x03\x00\x91", 8) ||
+            memcmp((void *)(base + 0x7c16254), "\x36\xc8\xbd\x14", 4)) return NO;
+        text = (void *)(base + 0x7c16254);
+        grow = (void *)(base + 0x265d7c);
+        resumeSidebar = base + 0x1b4220;
+        resumeSelection = base + 0x1b2b0c;
+        return installJump(0x1b2afc, @"191c0012fc7f54393f031c6be2179f1a", selection102043) &&
+               installJump(0x1b4210, @"e86306910001c03de087843de8d740f9", sidebar102043);
+    }
     if ([layout isEqual:@"101991"]) {
         if (memcmp((void *)(base + 0x24d648), "\xfd\x7b\xbf\xa9\xfd\x03\x00\x91", 8) ||
             memcmp((void *)(base + 0x7c1669c), "\x74\x4e\xbf\x14", 4)) return NO;

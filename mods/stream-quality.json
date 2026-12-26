@@ -30,6 +30,18 @@
   },
   "buildPatches": {
     "102043": {
+      "macos": [
+        {
+          "offset": "0xdec29fc",
+          "before": "491c0012681c00120a4041390b444139",
+          "after": "20008052c0035fd60a4041390b444139"
+        },
+        {
+          "offset": "0xe131a80",
+          "before": "f657bda9f44f01a9fd7b02a9fd830091",
+          "after": "20008052c0035fd6fd7b02a9fd830091"
+        }
+      ],
       "windows": [
         {
           "offset": "0xcdf5470",
