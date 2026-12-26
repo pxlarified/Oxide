@@ -32,7 +32,9 @@ try {
   copyFileSync(nodeLicense(), join(resources, 'NODE-LICENSE'));
   compileSettings(join(frameworks, 'Oxide.dylib'), oxideVersion);
   run('swiftc', '-O', 'macos/swap.swift', '-o', join(bin, 'swap'));
-  run('swiftc', '-O', '-parse-as-library', 'macos/Installer.swift', '-o', join(bin, 'Installer'));
+  const updater = join(temp, 'Update.o');
+  run('clang', '-O2', '-fobjc-arc', '-DOXIDE_VERSION="' + oxideVersion + '"', '-c', 'macos/Update.m', '-o', updater);
+  run('swiftc', '-O', '-parse-as-library', '-import-objc-header', 'macos/Update.h', updater, 'macos/Installer.swift', '-o', join(bin, 'Installer'));
   copyFileSync(join(root, 'Oxide.icns'), join(resources, 'Oxide.icns'));
 
   const plist = join(contents, 'Info.plist');

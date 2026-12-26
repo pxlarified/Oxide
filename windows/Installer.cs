@@ -173,7 +173,7 @@ static class Installer
             catch (Exception e) { Find<TextBlock>("Status").Text = e.Message; }
         };
         window.Closing += (sender, args) => args.Cancel = busy;
-        window.Loaded += delegate { Change("status"); };
+        window.Loaded += delegate { Change("status"); OxideUpdate.Check(); };
         try {
             application.Run(window);
         } finally {

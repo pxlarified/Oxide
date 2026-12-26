@@ -28,6 +28,12 @@ Quit Discord before you start. On Windows, right-click the tray icon and choose 
 
 Both installers include Node.js and the mod runtime. macOS may block the locally signed installer on first open because it lacks Apple notarization.
 
+### Update Oxide
+
+The installer and Discord Oxide check GitHub for a newer stable release when they start. Accept the prompt to download the installer and open it after Oxide verifies its SHA-256 digest. Keep the app open until the new installer appears.
+
+Quit Discord and close any older installer. Choose your Phoenix source in the new installer and click **Update**. If the check fails, you can still use the download links above.
+
 ### Install from Discord
 
 The built-in download works without Phoenix access. Oxide runs a pinned [DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher) commit on it to remove the access gate and enable Experiments.

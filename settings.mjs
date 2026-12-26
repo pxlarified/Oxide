@@ -101,6 +101,7 @@ export function loadSettings(binary) {
 export function compileSettings(library, oxideVersion) {
   execFileSync('/usr/bin/clang', ['-arch', 'arm64', '-dynamiclib', '-fobjc-arc', '-framework', 'AppKit', '-framework', 'QuartzCore',
     ...(oxideVersion ? ['-DOXIDE_VERSION="' + oxideVersion + '"'] : []),
+    fileURLToPath(new URL('./macos/Update.m', import.meta.url)),
     '-install_name', '@rpath/Oxide.dylib', fileURLToPath(new URL('./mods/settings.m', import.meta.url)),
     '-o', library], { stdio: 'inherit' });
   execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', library]);

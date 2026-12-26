@@ -156,6 +156,7 @@ static void refreshSidebar(NSWindow *window) {
 }
 @end
 
+#import "../macos/Update.h"
 #import "sidebar.h"
 #import "vc-double-click.h"
 
@@ -189,6 +190,7 @@ __attribute__((constructor)) static void startOxide(void) {
                         installVoiceDoubleClick(mod[@"voiceLabelPattern"]);
                 NSURL *url = [NSBundle.mainBundle URLForResource:@"Discord" withExtension:@"icns"];
                 NSImage *icon = [[NSImage alloc] initWithContentsOfURL:url];
+                checkOxideUpdate();
                 if (icon) NSApp.applicationIconImage = icon;
             }];
         [NSNotificationCenter.defaultCenter addObserver:manager selector:@selector(resize:)

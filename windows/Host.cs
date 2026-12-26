@@ -437,6 +437,7 @@ namespace Oxide
                     if (!first) return;
                     var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                     using (var host = new Host()) {
+                        app.Startup += delegate { OxideUpdate.Check(); };
                         app.Run();
                         if (!host.relaunch) return;
                     }

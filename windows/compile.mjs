@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const installerIcon = 'windows/oxide.ico';
 const views = ['windows/Settings.xaml'];
-const runtime = ['windows/Host.cs', 'windows/Settings.cs', 'windows/Theme.cs', 'windows/Mod.cs', ...views];
+const runtime = ['windows/Update.cs', 'windows/Host.cs', 'windows/Settings.cs', 'windows/Theme.cs', 'windows/Mod.cs', ...views];
 
 export function assemblyVersion(version) {
   const match = /^(\d+)\.(\d+)\.(\d+)(?:-[\w.-]+)?$/.exec(version);
@@ -78,7 +78,7 @@ if (import.meta.main) {
     const temp = mkdtempSync(join(tmpdir(), 'oxide-runtime-'));
     try {
       compileRuntime(temp, temp, modCatalog('windows'), oxideVersion, join(root, 'windows/discord.ico'));
-      compile(resolve(process.argv[2] ?? 'Oxide.exe'), ['windows/Installer.cs', 'windows/FolderPicker.cs'], [
+      compile(resolve(process.argv[2] ?? 'Oxide.exe'), ['windows/Update.cs', 'windows/Installer.cs', 'windows/FolderPicker.cs'], [
         'windows/Installer.xaml', installerIcon, 'windows-settings.mjs', ...installerFiles('windows'),
       ], { title: 'Oxide Installer', version: oxideVersion, icon: join(root, installerIcon) }, {
         'Discord Oxide.exe': join(temp, 'Discord Oxide.exe'),

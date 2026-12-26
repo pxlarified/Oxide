@@ -118,6 +118,7 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         change("status")
+        checkOxideUpdate()
     }
 
     private func column(_ views: [NSView]) -> NSStackView {
