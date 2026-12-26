@@ -29,52 +29,81 @@ async function latestPackage(platform, signal) {
   return full;
 }
 
+function progress(label, done, total, speed = '') {
+  const percent = total ? Math.floor(done * 100 / total) : -1;
+  const detail = total ? percent + '%' : Math.floor(done / 1000) + ' KB';
+  console.error(`OXIDE_PROGRESS\t${percent}\t${label}  ${detail}${speed}`);
+}
+
+async function saveDownload(response, file, label, total, digest) {
+  let size = 0;
+  let last = performance.now();
+  let previous = 0;
+  await pipeline(response.body, async function* (chunks) {
+    for await (const chunk of chunks) {
+      size += chunk.length;
+      if (total && size > total) throw new Error('Oversized download');
+      digest?.update(chunk);
+      const now = performance.now();
+      if (now - last >= 250 && size !== total) {
+        const rate = (size - previous) * 1000 / (now - last);
+        const speed = rate >= 1e6 ? (rate / 1e6).toFixed(1) + ' MB/s' : Math.round(rate / 1000) + ' KB/s';
+        progress(label, size, total, ` (${speed})`);
+        previous = size;
+        last = now;
+      }
+      yield chunk;
+    }
+  }, createWriteStream(file));
+  if (total && size !== total) throw new Error('Incomplete download');
+}
+
 async function download(dir, platform) {
   const file = join(dir, 'full.distro');
   const digest = createHash('sha256');
   let pkg;
   try {
+    progress('Downloading Discord', 0, 1);
     const signal = AbortSignal.timeout(300000);
     pkg = await latestPackage(platform, signal);
     const response = await fetch(pkg.url, { redirect: 'error', signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
-    let size = 0;
-    await pipeline(response.body, async function* (chunks) {
-      for await (const chunk of chunks) {
-        size += chunk.length;
-        if (size > pkg.package_size) throw new Error('Oversized Phoenix package');
-        digest.update(chunk);
-        yield chunk;
-      }
-    }, createWriteStream(file));
-    if (size !== pkg.package_size || digest.digest('hex') !== pkg.package_sha256)
+    await saveDownload(response, file, 'Downloading Discord', pkg.package_size, digest);
+    if (digest.digest('hex') !== pkg.package_sha256)
       throw new Error('Phoenix package does not match the manifest');
   } catch (error) {
     throw new Error(`Discord download failed (${error.message}). Try again or browse for a local Phoenix build.`);
   }
+  progress('Downloading Discord', 1, 1);
   return patch(dir, platform, file, pkg.package_sha256);
 }
 
 async function patch(dir, platform, distro, sha256) {
   const archive = join(dir, 'patcher.tar.gz');
   try {
+    progress('Downloading patcher', 0, 0);
     const url = `https://codeload.github.com/Vendicated/DiscordPhoenixPatcher/tar.gz/${patcherCommit}`;
     const response = await fetch(url, { signal: AbortSignal.timeout(60000) });
     if (!response.ok) throw new Error('HTTP ' + response.status);
-    await pipeline(response.body, createWriteStream(archive));
+    const total = response.headers.has('content-encoding') ? 0 : Number(response.headers.get('content-length'));
+    await saveDownload(response, archive, 'Downloading patcher', total);
+    progress('Downloading patcher', 1, 1);
   } catch (error) {
     throw new Error(`DiscordPhoenixPatcher download failed (${error.message}). Try again or browse for a local Phoenix build.`);
   }
+  progress('Patching Discord', 0, 2);
   const patcher = join(dir, 'patcher');
   mkdirSync(patcher);
   const extractor = platform === 'windows' ? join(process.env.SystemRoot, 'System32/tar.exe') : '/usr/bin/tar';
   execFileSync(extractor, ['-xzf', archive, '-C', patcher, '--strip-components=1'], { windowsHide: true });
+  progress('Patching Discord', 1, 2);
   const output = join(dir, 'phoenix');
   const [os, arch] = platform === 'windows' ? ['win', 'x64'] : ['osx', 'arm64'];
   execFileSync(process.execPath, [
     join(patcher, 'scripts', 'patchDesktop.ts'), '--input', distro, '--sha256', sha256,
     '--platform', os, '--architecture', arch, '--output', output,
   ], { cwd: patcher, stdio: ['ignore', 'ignore', 'inherit'], windowsHide: true });
+  progress('Patching Discord', 2, 2);
   return platform === 'windows' ? output : join(output, 'Discord Development.app');
 }
 
@@ -100,7 +129,7 @@ export function installerState(platform, output, source) {
     launch: installed && existsSync(app) ? app : '',
     confirmation: 'Remove ' + output + (windows ? ' and its mod settings?' : '? Your mod settings will be kept.'),
     status: 'Quit Discord before installing or updating.',
-    progress: local ? 'Checking Phoenix and installing Oxide...' : 'Downloading Phoenix and installing Oxide...',
+    progress: local ? 'Checking Phoenix...' : 'Downloading Discord...',
     reuse,
   };
 }
@@ -130,7 +159,7 @@ async function run(action) {
   const temp = mkdtempSync(join(tmpdir(), 'oxide-'));
   try {
     const input = state.reuse ? output : source || await download(temp, platform);
-    main(['--platform', platform, '--source', input, '--output', output], { update: state.reuse, bundled: true });
+    main(['--platform', platform, '--source', input, '--output', output], { update: state.reuse, bundled: true, progress });
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

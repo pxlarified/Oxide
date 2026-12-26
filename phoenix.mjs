@@ -55,7 +55,7 @@ function checkOutput(source, path, platform) {
   return { output, existing };
 }
 
-export function main(args = process.argv.slice(2), { update = false, bundled = false } = {}) {
+export function main(args = process.argv.slice(2), { update = false, bundled = false, progress } = {}) {
   const { values, positionals } = parseArgs({
     args,
     options: {
@@ -84,8 +84,11 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
   if (!settings && positionals.includes('settings'))
     throw new Error('Cannot combine settings with --no-settings.');
   const windows = platform === 'windows';
+  const step = completed => progress?.('Patching Oxide', completed, 7);
+  step(0);
   const source = realpathSync(values.source ?? (windows ? windowsSource() : '/Applications/Discord Development.app'));
   const build = readSource(source, windows);
+  step(1);
   const { binary, phoenixVersion } = build;
   if (phoenixVersion) console.log('Phoenix Development', phoenixVersion);
   let previous = null;
@@ -103,6 +106,7 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
     if (!settings && mod.runtime)
       throw new Error(`${id} requires the Oxide runtime. Remove --no-settings.`);
   }
+  step(2);
   const patches = settings ? catalog.filter(mod => mod.patches.length || !mod.runtime) : enabledMods(catalog);
   const layouts = windows ? windowsSidebars : macSidebars;
   const sidebar = settings && layouts.find(layout => matchesPatches(binary, layout));
@@ -126,9 +130,11 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
   }
   if (values.output === undefined) return console.log('Check passed. No files written.');
 
+  step(3);
   const destination = update ? { output: source, existing: true } : checkOutput(source, values.output, platform);
   const install = windows ? buildWindows : buildMacOS;
-  install({ source, ...destination, ...build, edits, catalog, settings, bundled, oxideVersion });
+  install({ step, source, ...destination, ...build, edits, catalog, settings, bundled, oxideVersion });
+  step(7);
 }
 
 if (import.meta.main) {

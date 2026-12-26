@@ -6,7 +6,7 @@ private struct State: Decodable {
     let primary, launch, confirmation, status, progress: String
 }
 
-private func run(_ action: String, source: String?) throws -> Data {
+private func run(_ action: String, source: String?, update: ((String, Double) -> Void)? = nil) throws -> Data {
     let process = Process()
     let resources = Bundle.main.resourceURL!
     process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/node")
@@ -22,7 +22,24 @@ private func run(_ action: String, source: String?) throws -> Data {
     }
     process.standardError = pipe
     try process.run()
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    var data = Data()
+    var pending = Data()
+    while true {
+        let chunk = pipe.fileHandleForReading.availableData
+        if chunk.isEmpty { break }
+        pending.append(chunk)
+        while let end = pending.firstIndex(of: 10) {
+            let line = pending[...end]
+            let fields = String(decoding: line.dropLast(), as: UTF8.self).split(separator: "\t")
+            if let update, fields.count == 3, fields[0] == "OXIDE_PROGRESS", let value = Double(fields[1]) {
+                update(String(fields[2]), value)
+            } else {
+                data.append(line)
+            }
+            pending.removeSubrange(...end)
+        }
+    }
+    data.append(pending)
     process.waitUntilExit()
     if process.terminationStatus != 0 {
         let message = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -137,7 +154,14 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
                 let (info, notice) = try await Task.detached {
                     var notice = ""
                     if action != "status" {
-                        let result = try run(action, source: selected)
+                        let result = try run(action, source: selected) { label, percent in
+                            DispatchQueue.main.sync {
+                                self.status.stringValue = label
+                                self.progress.isIndeterminate = percent < 0
+                                self.progress.doubleValue = max(0, percent)
+                                self.progress.startAnimation(nil)
+                            }
+                        }
                         notice = String(decoding: result, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
                     }
                     let data = try run("status", source: action == "status" ? selected : nil)
@@ -152,6 +176,7 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
                 status.stringValue = error.localizedDescription
             }
             busy = false
+            progress.isIndeterminate = true
             progress.stopAnimation(nil)
             for button in [browse, remove, launch, install] { button.isEnabled = state != nil }
             window.setContentSize(window.contentView!.fittingSize)

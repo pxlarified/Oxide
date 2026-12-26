@@ -44,7 +44,7 @@ export function previousMacBuild(output) {
   throw new Error('Only existing Discord Oxide or Firebird builds can be replaced.');
 }
 
-export function buildMacOS({ source, output, existing, executable, binary, edits, catalog, sidebar, settings, bundled, oxideVersion }) {
+export function buildMacOS({ step, source, output, existing, executable, binary, edits, catalog, sidebar, settings, bundled, oxideVersion }) {
   if (process.platform !== 'darwin')
     throw new Error('Building a macOS app requires macOS and the Xcode Command Line Tools.');
   if (existing) previousMacBuild(output);
@@ -52,6 +52,7 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
   const app = join(temp, appName + '.app');
   try {
     execFileSync('/usr/bin/ditto', [source, app]);
+    step?.(4);
     const plist = join(app, 'Contents/Info.plist');
     for (const key of ['CFBundleName', 'CFBundleDisplayName'])
       execFileSync('/usr/bin/plutil', ['-replace', key, '-string', appName, plist]);
@@ -73,11 +74,13 @@ export function buildMacOS({ source, output, existing, executable, binary, edits
       else compileSettings(library, oxideVersion);
     }
     writeFileSync(join(app, executable), binary);
+    step?.(5);
     execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', app]);
     execFileSync('/usr/bin/codesign', ['--verify', '--strict', '--deep', app]);
     const signed = readFileSync(join(app, executable));
     for (const { start, end } of edits)
       if (!signed.subarray(start, end).equals(binary.subarray(start, end))) throw new Error('Patch changed during signing');
+    step?.(6);
     // Swap atomically so the old bundle moves into temp only after verification.
     const args = [app, output, existing ? 'replace' : 'create'];
     if (bundled) execFileSync(join(import.meta.dirname, '../MacOS/swap'), args);

@@ -61,7 +61,7 @@ function legacyPreferences(output) {
   }
 }
 
-export function buildWindows({ source, output, existing, executable, sha256, binary, catalog, sidebar, settings, bundled, oxideVersion, phoenixVersion }) {
+export function buildWindows({ step, source, output, existing, executable, sha256, binary, catalog, sidebar, settings, bundled, oxideVersion, phoenixVersion }) {
   const previous = existing && previousBuild(output);
   const build = { name: appName, version: oxideVersion, phoenix: phoenixVersion, executable, sha256, sidebar, catalog };
   if (settings) {
@@ -83,6 +83,7 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
         return !generated.has(path);
       },
     });
+    step?.(4);
     copyFileSync(join(import.meta.dirname, 'windows/discord.ico'), join(app, 'app.ico'));
     const dir = join(app, '.oxide');
     mkdirSync(dir);
@@ -103,11 +104,13 @@ export function buildWindows({ source, output, existing, executable, sha256, bin
       writeFileSync(join(app, 'Oxide Settings.cmd'),
         '@echo off\r\n' + node + ' "%~dp0.oxide\\windows-settings.mjs"\r\nif errorlevel 1 pause\r\n');
     }
+    step?.(5);
     const file = join(app, executable);
     writeFileSync(file, binary);
     if (!readFileSync(file).equals(binary))
       throw new Error('Windows executable changed during installation.');
 
+    step?.(6);
     if (existing) renameSync(output, backup);
     try {
       renameSync(app, output);

@@ -64,7 +64,7 @@ static class Installer
         }
     }
 
-    static string Run(string action)
+    static string Run(string action, Action<string, int> update = null)
     {
         var start = new ProcessStartInfo(Path.Combine(temp, "node.exe"), "install.mjs " + action) {
             WorkingDirectory = temp, UseShellExecute = false, CreateNoWindow = true,
@@ -74,7 +74,17 @@ static class Installer
         start.EnvironmentVariables["OXIDE_SOURCE"] = source ?? "";
         using (var process = Process.Start(start)) {
             var output = process.StandardOutput.ReadToEndAsync();
-            string error = process.StandardError.ReadToEnd();
+            var messages = new StringBuilder();
+            string line;
+            while ((line = process.StandardError.ReadLine()) != null) {
+                var fields = line.Split('\t');
+                int percent;
+                if (update != null && fields.Length == 3 && fields[0] == "OXIDE_PROGRESS" &&
+                    int.TryParse(fields[1], out percent))
+                    update(fields[2], percent);
+                else messages.AppendLine(line);
+            }
+            string error = messages.ToString();
             process.WaitForExit();
             if (process.ExitCode != 0) throw new Exception(error.Trim());
             return action == "status" ? output.Result : error.Trim();
@@ -100,7 +110,13 @@ static class Installer
             if (state == null) await Task.Run(() => Extract());
             string notice = "";
             if (action != "status") {
-                notice = await Task.Run(() => Run(action));
+                notice = await Task.Run(() => Run(action, (label, percent) => {
+                    window.Dispatcher.Invoke(() => {
+                        status.Text = label;
+                        progress.IsIndeterminate = percent < 0;
+                        progress.Value = Math.Max(0, percent);
+                    });
+                }));
                 source = null;
             }
             string json = await Task.Run(() => Run("status"));
