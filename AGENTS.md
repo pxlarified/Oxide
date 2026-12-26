@@ -15,3 +15,7 @@ Use `C:\Users\Jan Kramer\Coding\Sandbox\DiscordPhoenixPatcher\discord-phoenix-2.
 Run `node --test` and `node phoenix.mjs --source "<source folder>"` for a read-only compatibility check.
 
 Test upgrades on a disposable copy. Check the source hash, saved preferences in `.oxide\build.json` and the debug editor after changing settings. Test voice clicks and member indicators while signed in to a server.
+
+## Commits
+
+After each completed change, commit it on `main` and push it to `origin/main`.
