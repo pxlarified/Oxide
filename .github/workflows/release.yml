@@ -18,7 +18,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     outputs:
       version: ${{ steps.bump.outputs.version }}
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -33,6 +33,7 @@ jobs:
         id: bump
         env:
           BEFORE: ${{ github.event.before }}
+        shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
@@ -79,10 +80,12 @@ jobs:
           path: ${{ matrix.installer }}
           if-no-files-found: error
           retention-days: 1
+          # The DMG already uses compression.
+          compression-level: ${{ matrix.platform == 'macos' && '0' || '6' }}
 
   release:
     needs: [version, build]
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
@@ -98,6 +101,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
+        shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $last = gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty'
