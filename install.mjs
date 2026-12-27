@@ -69,14 +69,21 @@ async function saveDownload(response, file, label, total, digest) {
   if (total && size !== total) throw new Error('Incomplete download');
 }
 
-async function download(dir, platform) {
+export function canReusePhoenix(installed, latest) {
+  return typeof installed === 'string' && /^\d+(?:\.\d+)+$/.test(installed) &&
+    installed.localeCompare(latest.join('.'), 'en', { numeric: true }) >= 0;
+}
+
+async function download(dir, platform, installedPhoenix) {
   const file = join(dir, 'full.distro');
   const digest = createHash('sha256');
   let pkg;
   try {
-    progress('Downloading Discord', 0, 1);
+    progress('Checking Phoenix version', 0, 1);
     const signal = AbortSignal.any([cancellation.signal, AbortSignal.timeout(300000)]);
     pkg = await latestPackage(platform, signal);
+    if (canReusePhoenix(installedPhoenix, pkg.host_version)) return { reuse: true };
+    progress('Downloading Discord', 0, 1);
     const response = await fetch(pkg.url, { redirect: 'error', signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     await saveDownload(response, file, 'Downloading Discord', pkg.package_size, digest);
@@ -86,7 +93,7 @@ async function download(dir, platform) {
     throw new Error(`Discord download failed (${error.message}). Try again or browse for a local Phoenix build.`);
   }
   progress('Downloading Discord', 1, 1);
-  return patch(dir, platform, file, pkg.package_sha256);
+  return { input: await patch(dir, platform, file, pkg.package_sha256), reuse: false };
 }
 
 async function patch(dir, platform, distro, sha256) {
@@ -133,9 +140,7 @@ export function installerState(platform, output, source) {
   const installed = lstatSync(output, { throwIfNoEntry: false }) !== undefined;
   const readBuild = windows ? previousBuild : previousMacBuild;
   const previous = installed ? readBuild(output) : {};
-  const reuse = installed && windows && !source &&
-    String(previous.phoenix ?? '').localeCompare('2.0.102043', 'en', { numeric: true }) >= 0;
-  const local = reuse ? output : source;
+  const installedPhoenix = windows && !source ? previous.phoenix : undefined;
   const app = windows ? join(output, 'Discord Oxide.exe') : output;
   const upgrade = previous.version && previous.version !== oxideVersion;
   const installedVersion = previous.version ? ' v' + previous.version : '';
@@ -143,15 +148,15 @@ export function installerState(platform, output, source) {
     version: 'v' + oxideVersion,
     subtitle: 'Discord Phoenix Development',
     destination: 'Oxide keeps a separate copy in ' + output,
-    sourceName: reuse ? 'Current Oxide installation' : local ? 'Local installation' : 'Download from Discord',
-    sourcePath: local || 'Latest Phoenix build',
+    sourceName: source ? 'Local installation' : 'Download from Discord',
+    sourcePath: source || 'Latest Phoenix build',
     installed: installed ? 'Installed' + installedVersion : '',
     primary: !installed ? 'Install' : upgrade ? 'Update to v' + oxideVersion : 'Repair / update',
     launch: installed && existsSync(app) ? app : '',
     confirmation: 'Remove ' + output + (windows ? ' and its mod settings?' : '? Your mod settings will be kept.'),
     status: 'Quit Discord before installing or updating.',
-    progress: local ? 'Checking Phoenix...' : 'Downloading Discord...',
-    reuse,
+    progress: source ? 'Checking Phoenix...' : 'Checking Phoenix version...',
+    installedPhoenix,
   };
 }
 
@@ -180,9 +185,10 @@ async function run(action) {
   const temp = mkdtempSync(join(tmpdir(), 'oxide-'));
   const timer = stopFile ? setInterval(checkStop, 100) : undefined;
   try {
-    const input = state.reuse ? output : source || await download(temp, platform);
-    main(['--platform', platform, '--source', input, '--output', output], {
-      update: state.reuse, bundled: true,
+    const { input, reuse } = source ? { input: source, reuse: false }
+      : await download(temp, platform, state.installedPhoenix);
+    main(['--platform', platform, '--source', reuse ? output : input, '--output', output], {
+      update: reuse, bundled: true,
       progress(label, done, total) {
         progress(label, done, total);
         // Step six starts the atomic macOS swap. Ignore late stop requests.

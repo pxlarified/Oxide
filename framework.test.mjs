@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { applyMods, enabledMods, matchesPatches, modPreferences } from './framework.mjs';
 import { withSidebar } from './windows/sidebar.mjs';
 import { oxideVersion, targetPlatform } from './phoenix.mjs';
-import { installerState } from './install.mjs';
+import { canReusePhoenix, installerState } from './install.mjs';
 import { assemblyVersion } from './windows/compile.mjs';
 import silentType from './mods/silent-type.json' with { type: 'json' };
 import streamQuality from './mods/stream-quality.json' with { type: 'json' };
@@ -211,7 +211,7 @@ test('Windows repairs use the installed sidebar even when the reported Phoenix v
   assert.throws(() => withSidebar({ sidebar: 'unknown' }, []), /Unknown installed/);
 });
 
-test('installers reject unrelated folders and download Phoenix for outdated Windows installations', t => {
+test('installers reject unrelated folders and respect local Phoenix sources', t => {
   const output = mkdtempSync(join(tmpdir(), 'oxide-test-'));
   t.after(() => rmSync(output, { recursive: true, force: true }));
   for (const platform of ['windows', 'macos'])
@@ -222,12 +222,15 @@ test('installers reject unrelated folders and download Phoenix for outdated Wind
   writeFileSync(join(output, build.executable), '');
   const file = join(output, '.oxide/build.json');
   writeFileSync(file, JSON.stringify(build));
-  assert.equal(installerState('windows', output).reuse, false);
-  assert.equal(installerState('windows', output).sourceName, 'Download from Discord');
-  writeFileSync(file, JSON.stringify({ ...build, phoenix: '2.0.102043' }));
-  assert.equal(installerState('windows', output).reuse, true);
+  assert.equal(installerState('windows', output).installedPhoenix, build.phoenix);
   assert.equal(installerState('windows', output, 'local').sourcePath, 'local');
-  assert.equal(installerState('windows', output, 'local').reuse, false);
-  writeFileSync(file, JSON.stringify({ ...build, phoenix: '2.0.102044' }));
-  assert.equal(installerState('windows', output).reuse, true);
+  assert.equal(installerState('windows', output, 'local').installedPhoenix, undefined);
+});
+
+test('Windows checks the installed Phoenix version against the live manifest', () => {
+  const latest = [2, 0, 102044];
+  assert.equal(canReusePhoenix('2.0.102043', latest), false);
+  assert.equal(canReusePhoenix('2.0.102044', latest), true);
+  assert.equal(canReusePhoenix('2.0.1000000', latest), true);
+  assert.equal(canReusePhoenix(undefined, latest), false);
 });

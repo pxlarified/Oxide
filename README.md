@@ -60,7 +60,7 @@ To launch Oxide later, open `%LOCALAPPDATA%\Discord Oxide\Discord Oxide.exe` on 
 
 ### Updating or removing Oxide
 
-Quit Discord and run the latest installer. Windows downloads the latest Phoenix build if your installed version is older than 2.0.102043. It reuses 2.0.102043 or newer. Use **Browse** to choose a local build. On macOS, use **Browse** again for a local build or leave **Download from Discord** selected for a fresh download. Select **Update to v…** or **Repair / update** to keep your mod preferences.
+Quit Discord and run the latest installer. Windows checks Discord's Phoenix manifest on each update. It downloads a newer build when available and reuses the installed copy if it is already current or newer. Use **Browse** to choose a local build. On macOS, use **Browse** again for a local build or leave **Download from Discord** selected for a fresh download. Select **Update to v…** or **Repair / update** to keep your mod preferences.
 
 **Uninstall** asks for confirmation before removing the Oxide copy. Windows removes the preferences stored inside the installation. macOS keeps your preferences in `app.oxide.mods`.
 
@@ -86,7 +86,7 @@ SilentType has separate switches for local dots and outgoing notifications. Othe
 
 Install Node.js 24 and run the commands from the repository root. Oxide selects the host platform by default. Use `--platform windows` or `--platform macos` to override it. The aliases `win` and `osx` also work. You can check either platform and build the Windows folder on any host. Building and signing a macOS app requires macOS and the Xcode Command Line Tools.
 
-Without `--output`, the patcher checks compatibility without writing files. Reuse an output path to replace a previous Oxide or Firebird build after verification. Choose a separate folder outside the source. The patcher rejects symbolic links and unrelated output folders.
+Without `--output`, the patcher checks compatibility without writing files. It exits with an error if a patch or the settings sidebar does not match. Runtime mods still need a signed-in client check. Reuse an output path to replace a previous Oxide or Firebird build after verification. Choose a separate folder outside the source. The patcher rejects symbolic links and unrelated output folders.
 
 The installer verifies the package size and SHA-256 against Discord's latest Phoenix manifest. For both downloaded and local builds, Oxide checks the channel, architecture and expected bytes for each mod. Windows records the original executable's SHA-256 to verify later repairs and settings changes.
 
@@ -202,7 +202,7 @@ Both `default` and `when` must match a choice. Oxide stores the selected string 
 
 ### Phoenix updates
 
-Oxide checks the expected bytes for Silent type, Stream quality and the settings sidebar on Windows and macOS. Phoenix 2.0.101991 uses a second layout for all three. Windows records the matching sidebar layout so repairs and the settings editor can reverse the edits. The macOS runtime uses the layout to select the correct stack offsets and selection register.
+Oxide checks the expected bytes for Silent type, Stream quality and the settings sidebar on Windows and macOS. Phoenix 2.0.101991 and 2.0.102043 each use a separate layout for all three. Windows records the matching sidebar layout so repairs and the settings editor can reverse the edits. The macOS runtime uses the layout to select the correct stack offsets and selection register.
 
 The offsets below describe Phoenix 2.0.101686. On Windows, SilentType returns at the local typing function at file offset `0xd68dd30`. At `0xd27f26f`, it jumps to cleanup at `0xd27fa09` before Phoenix builds the typing request.
 

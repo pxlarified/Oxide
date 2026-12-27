@@ -113,9 +113,11 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
   build.sidebar = sidebar?.layout ?? false;
   if (windows && sidebar) patches.unshift(sidebar);
   if (windows && values.output !== undefined) build.sha256 = hash('sha256', binary);
+  let patchFailed = false;
   const edits = applyMods(binary, previous, patches, {
     validateOnly: settings,
     onMismatch(mod, offset) {
+      patchFailed = true;
       console.warn(`${mod.name} patch failed at 0x${offset.toString(16)}. The original bytes were preserved.`);
       // Keep the mod and its switch state. Only verified writes belong in
       // the runtime catalog, which is also used to undo patches on repair.
@@ -128,7 +130,11 @@ export function main(args = process.argv.slice(2), { update = false, bundled = f
     console.warn('The Oxide settings tab is unavailable on this Phoenix build.');
     if (windows) console.warn('Use Oxide Settings.cmd to manage mods.');
   }
-  if (values.output === undefined) return console.log('Check passed. No files written.');
+  if (values.output === undefined) {
+    if (patchFailed || (settings && !sidebar))
+      throw new Error('Compatibility check failed. No files written.');
+    return console.log('Patch check passed. No files written.');
+  }
 
   step(3);
   const destination = update ? { output: source, existing: true } : checkOutput(source, values.output, platform);
