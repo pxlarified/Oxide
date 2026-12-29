@@ -63,6 +63,17 @@ test('runtime mods migrate preferences without creating binary patches', () => {
   assert.throws(() => settingsCatalog(new Map([['platform-indicator', mod]]), []), /Invalid setting/);
 });
 
+test('all platform mods are present in the default catalog', () => {
+  const macos = modCatalog('macos');
+  assert.deepEqual(macos.map(mod => mod.id), ['silentType', 'streamQuality', 'vcDoubleClick']);
+  assert.equal(macos.find(mod => mod.id === 'vcDoubleClick').runtime, true);
+
+  const windows = modCatalog('windows');
+  assert.deepEqual(windows.map(mod => mod.id), ['silentType', 'streamQuality', 'vcDoubleClick', 'platformIndicator']);
+  assert.equal(windows.find(mod => mod.id === 'vcDoubleClick').runtime, true);
+  assert.equal(windows.find(mod => mod.id === 'platformIndicator').runtime, true);
+});
+
 test('a later conflict leaves the entire input untouched', () => {
   const binary = Buffer.from('00112233', 'hex');
   const build = { sha256: hash('sha256', binary) };
@@ -83,6 +94,7 @@ test('platform selection accepts Node host names and explicit targets', () => {
 for (const [layout, patches, macCleanup, windowsCleanup] of [
   ['101686', silentType.patches, 0xb767614, 0xd27fa09],
   ['101991', silentType.alternatePatches, 0xbb2ec34, 0xcb56566],
+  ['102043', silentType.buildPatches['102043'], 0xbac5770, 0xc5a2246],
 ]) {
   test(`macOS SilentType jumps to the original cleanup on ${layout}`, () => {
     const { offset, before, after } = patches.macos.find(patch => patch.setting === 'outgoing');
@@ -116,6 +128,7 @@ for (const [layout, patches, macCleanup, windowsCleanup] of [
 for (const [layout, patches] of [
   ['101686', streamQuality.patches],
   ['101991', streamQuality.alternatePatches],
+  ['102043', streamQuality.buildPatches['102043']],
 ]) {
   test(`StreamQuality makes the stream quality checks return true on both platforms on ${layout}`, () => {
     assert.equal(patches.windows.length, 2);
@@ -208,6 +221,7 @@ test('Windows repairs use the installed sidebar even when the reported Phoenix v
   const [sidebar] = withSidebar({ sidebar: '101991', phoenix: '2.0.101992' }, []);
   const [slice, pointer] = sidebar.patches;
   assert.equal(Buffer.from(pointer.after, 'hex').readBigUInt64LE(), BigInt(0x140000000 + 0xc00 + slice.offset));
+  assert.equal(withSidebar({ sidebar: '102043' }, [])[0].layout, '102043');
   assert.throws(() => withSidebar({ sidebar: 'unknown' }, []), /Unknown installed/);
 });
 
